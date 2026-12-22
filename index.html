@@ -7,6 +7,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#065f46" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="صيدلية فاطمة الجديدة" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -79,6 +86,10 @@
           <p class="text-xs text-emerald-100">تسجيل ومتابعة طلبات ومواعيد الأدوية</p>
           <div class="flex items-center gap-2 mt-1">
             <span id="sync-state" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">جاري التحميل...</span>
+            <button id="install-btn" type="button" onclick="promptInstall()"
+              class="hidden text-[11px] font-bold px-2.5 py-1 rounded-full bg-white text-pharma-800 hover:bg-emerald-50 transition cursor-pointer">
+              ⤓ ثبّت التطبيق
+            </button>
             <button id="logout-btn" type="button" onclick="handleLogout()"
               class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/20 hover:bg-white/30 text-white transition cursor-pointer">
               خروج
@@ -108,6 +119,10 @@
     <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2">
       <span>✅</span>
       <span id="toast-msg">تم الحفظ بنجاح</span>
+    </div>
+
+    <div id="offline-bar" class="hidden mb-4 bg-amber-50 border border-amber-300 text-amber-900 text-sm font-bold rounded-xl px-4 py-3 text-center">
+      النت واقف — التعديلات مش بتتحفظ دلوقتي. أول ما النت يرجع هيتحفظ تلقائي.
     </div>
 
     <!-- PAGE 1: Add New Appointment -->
@@ -406,6 +421,7 @@
     };
     const STATUS_OPTIONS = Object.keys(STATUS_STYLES);
 
+    let submitting = false;      // guards against double submits
     let appointments = [];       // in-memory cache of what is on the server
     let lastSignature = '';      // used to avoid pointless re-renders
     const noteTimers = {};       // debounce timers for note auto-save
@@ -438,6 +454,63 @@
       div.textContent = text || '';
       return div.innerHTML;
     }
+
+    function cleanText(v) {
+      return (v || '').replace(/\s+/g, ' ').trim();
+    }
+
+    // Egyptian mobile numbers: 01[0125]xxxxxxxx  (accepts +20 / 0020 / spaces / dashes)
+    function normalizePhone(raw) {
+      let d = (raw || '').replace(/[^0-9+]/g, '');
+      if (d.indexOf('+20') === 0) d = '0' + d.slice(3);
+      else if (d.indexOf('0020') === 0) d = '0' + d.slice(4);
+      else if (d.indexOf('20') === 0 && d.length === 12) d = '0' + d.slice(2);
+      return d;
+    }
+
+    function isValidEgyptPhone(raw) {
+      const d = normalizePhone(raw);
+      return /^01[0125][0-9]{8}$/.test(d);
+    }
+
+    // ---------- PWA install ----------
+    let deferredInstall = null;
+
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      deferredInstall = e;
+      const btn = document.getElementById('install-btn');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', function () {
+      deferredInstall = null;
+      const btn = document.getElementById('install-btn');
+      if (btn) btn.classList.add('hidden');
+      showToast('تم تثبيت التطبيق على الجهاز');
+    });
+
+    async function promptInstall() {
+      if (!deferredInstall) { showToast('التثبيت مش متاح من المتصفح ده — استخدم قائمة المتصفح «تثبيت التطبيق»'); return; }
+      deferredInstall.prompt();
+      try {
+        const choice = await deferredInstall.userChoice;
+        if (choice && choice.outcome === 'accepted') showToast('بنثبت التطبيق...');
+      } catch (e) {}
+      deferredInstall = null;
+      const btn = document.getElementById('install-btn');
+      if (btn) btn.classList.add('hidden');
+    }
+
+    function updateOnlineBar() {
+      const bar = document.getElementById('offline-bar');
+      if (!bar) return;
+      if (navigator.onLine) bar.classList.add('hidden');
+      else bar.classList.remove('hidden');
+    }
+
+    window.addEventListener('online', function () { updateOnlineBar(); if (session) refresh(false); });
+    window.addEventListener('offline', updateOnlineBar);
 
     function newId() {
       return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
@@ -546,9 +619,11 @@
       const sig = signature(list);
       const changed = sig !== lastSignature;
       appointments = list;
-      lastSignature = sig;
       updateCounts(list);
-      if (forceRender || (changed && !userIsTyping())) renderList();
+      if (forceRender || (changed && !userIsTyping())) {
+        lastSignature = sig;
+        renderList();
+      }
     }
 
     async function refresh(showError) {
@@ -645,14 +720,25 @@
     // ---------- create ----------
     document.getElementById('appointment-form').addEventListener('submit', async function (e) {
       e.preventDefault();
-      const itemName = document.getElementById('itemName').value.trim();
-      const customerName = document.getElementById('customerName').value.trim();
-      const customerPhone = document.getElementById('customerPhone').value.trim();
-      const customerAddress = document.getElementById('customerAddress').value.trim();
-      const doctorName = document.getElementById('doctorName').value.trim();
-      const initialNote = document.getElementById('initialNote').value.trim();
+      const itemName = cleanText(document.getElementById('itemName').value);
+      const customerName = cleanText(document.getElementById('customerName').value);
+      const customerPhoneRaw = document.getElementById('customerPhone').value;
+      const customerAddress = cleanText(document.getElementById('customerAddress').value);
+      const doctorName = cleanText(document.getElementById('doctorName').value);
+      const initialNote = cleanText(document.getElementById('initialNote').value);
 
-      if (!itemName || !customerName || !customerPhone || !doctorName) return;
+      if (!itemName || !customerName || !doctorName || !customerPhoneRaw.trim()) {
+        showToast('لازم تكتب الصنف واسم العميل والرقم واسم الدكتور', true);
+        return;
+      }
+      if (!isValidEgyptPhone(customerPhoneRaw)) {
+        showToast('رقم التليفون مش صح — اكتبه 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015', true);
+        document.getElementById('customerPhone').focus();
+        return;
+      }
+      if (submitting) return;
+      submitting = true;
+      const customerPhone = normalizePhone(customerPhoneRaw);
 
       const entry = {
         id: newId(),
@@ -679,6 +765,7 @@
         setSyncState('err', 'مش متصل ⚠');
         showToast('الحفظ فشل — راجع النت وحاول تاني', true);
       } finally {
+        submitting = false;
         if (btn) btn.disabled = false;
       }
     });
@@ -911,6 +998,13 @@
         if (!document.hidden && session) refresh(false);
       });
     }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      });
+    }
+    updateOnlineBar();
 
     (async function init() {
       session = loadSession();
