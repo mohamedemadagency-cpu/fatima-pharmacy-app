@@ -41,6 +41,8 @@
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
     @media print {
       .no-print { display: none !important; }
+      body.printing-receipt > *:not(#receipt) { display: none !important; }
+      #receipt { display: block !important; }
       body { background: #fff; }
       article { break-inside: avoid; box-shadow: none !important; border-color: #e2e8f0 !important; }
     }
@@ -121,6 +123,10 @@
         <button id="tab-list" onclick="switchTab('list')"
           class="flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-bold transition text-emerald-100 hover:bg-white/10">
           المواعيد (<span id="nav-count">0</span>)
+        </button>
+        <button id="tab-reports" onclick="switchTab('reports')"
+          class="flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-bold transition text-emerald-100 hover:bg-white/10">
+          تقارير
         </button>
       </nav>
     </div>
@@ -246,7 +252,8 @@
 
       <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-soft space-y-3 no-print">
         <div class="flex flex-col lg:flex-row gap-3">
-          <input type="text" id="searchInput" oninput="renderList()"
+          <datalist id="suggestions"></datalist>
+          <input type="text" id="searchInput" list="suggestions" oninput="renderList()"
             placeholder="ابحث بالصنف، العميل، الرقم، الدكتور أو الملاحظات…  (اختصار: /)"
             class="flex-1 px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500 text-sm" />
           <div class="flex gap-2 flex-wrap">
@@ -305,7 +312,54 @@
       </div>
 
     </section>
+
+    <!-- ================= REPORTS ================= -->
+    <section id="page-reports" class="hidden space-y-5">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-soft">
+          <p class="text-[11px] font-semibold text-slate-500">مواعيد النهاردة</p>
+          <p id="rep-today" class="text-2xl font-extrabold text-slate-800 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-soft">
+          <p class="text-[11px] font-semibold text-slate-500">آخر ٧ أيام</p>
+          <p id="rep-week" class="text-2xl font-extrabold text-slate-800 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-soft">
+          <p class="text-[11px] font-semibold text-slate-500">إجمالي</p>
+          <p id="rep-total" class="text-2xl font-extrabold text-slate-800 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-soft">
+          <p class="text-[11px] font-semibold text-slate-500">متوسط وقت التسليم</p>
+          <p id="rep-avg" class="text-2xl font-extrabold text-slate-800 mt-1">—</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-soft p-5">
+        <h3 class="text-sm font-extrabold text-pharma-800 mb-3">مواعيد آخر ٧ أيام</h3>
+        <div id="rep-chart" class="w-full"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-soft p-5">
+          <h3 class="text-sm font-extrabold text-pharma-800 mb-3">أكثر ١٠ أدوية</h3>
+          <div id="rep-drugs" class="space-y-2 text-sm text-slate-600"></div>
+        </div>
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-soft p-5">
+          <h3 class="text-sm font-extrabold text-pharma-800 mb-3">أكثر العملاء</h3>
+          <div id="rep-customers" class="space-y-2 text-sm text-slate-600"></div>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <div id="receipt" class="hidden print:block p-6 text-slate-900" dir="rtl">
+    <div class="text-center border-b border-dashed border-slate-400 pb-3 mb-3">
+      <p class="text-lg font-extrabold">صيدلية فاطمة مصطفى</p>
+      <p class="text-xs text-slate-500">إيصال موعد — نسخة للعميل</p>
+    </div>
+    <div id="receipt-body" class="text-sm space-y-2"></div>
+    <p class="text-center text-[11px] text-slate-500 mt-6">شكراً لتعاملكم معنا</p>
+  </div>
 
   <footer class="text-center text-xs text-slate-400 py-5">
     مواعدات صيدلية فاطمة مصطفى • البيانات محفوظة على السحابة ومتزامنة بين كل الأجهزة
@@ -796,13 +850,19 @@
       const tabList = document.getElementById('tab-list');
       const on = 'flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-pharma-800 shadow-sm';
       const off = 'flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-bold transition text-emerald-100 hover:bg-white/10';
+      const pageReports = document.getElementById('page-reports');
+      const tabReports = document.getElementById('tab-reports');
       if (tab === 'add') {
-        pageAdd.classList.remove('hidden'); pageList.classList.add('hidden');
-        tabAdd.className = on; tabList.className = off;
+        pageAdd.classList.remove('hidden'); pageList.classList.add('hidden'); pageReports.classList.add('hidden');
+        tabAdd.className = on; tabList.className = off; tabReports.className = off;
         document.getElementById('itemName').focus();
+      } else if (tab === 'reports') {
+        pageAdd.classList.add('hidden'); pageList.classList.add('hidden'); pageReports.classList.remove('hidden');
+        tabReports.className = on; tabAdd.className = off; tabList.className = off;
+        renderReports();
       } else {
-        pageAdd.classList.add('hidden'); pageList.classList.remove('hidden');
-        tabList.className = on; tabAdd.className = off;
+        pageAdd.classList.add('hidden'); pageList.classList.remove('hidden'); pageReports.classList.add('hidden');
+        tabList.className = on; tabAdd.className = off; tabReports.className = off;
         renderList();
       }
     }
@@ -1018,6 +1078,7 @@
       const list = currentFiltered();
       updateCounts(appointments);
       renderStats();
+      refreshSuggestions();
 
       const container = document.getElementById('appointments-container');
       const emptyState = document.getElementById('empty-state');
@@ -1076,6 +1137,8 @@
                 class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">📞 اتصال</a>
               <a href="https://wa.me/${waPhone}?text=${waMsg}" target="_blank" rel="noopener"
                 class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">💬 واتساب</a>
+              <button type="button" onclick="printReceipt('${item.id}')"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">🧾 إيصال</button>
               <button type="button" onclick="sendArrived('${item.id}')"
                 class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition cursor-pointer">📦 الدوا وصل — بلّغ العميل</button>
             </div>
@@ -1131,6 +1194,7 @@
             + '</div>'
             + '<p class="text-[11px] text-slate-400 mt-1">' + formatDateTime(r.createdAt) + ' • د. ' + escapeHtml(r.doctorName) + '</p>'
             + (r.notes ? '<p class="text-xs text-slate-600 mt-1.5">' + escapeHtml(r.notes) + '</p>' : '')
+            + '<button type="button" onclick="reorder(\'' + r.id + '\')" class="mt-2 text-[11px] font-bold px-3 py-1.5 rounded-lg bg-pharma-50 text-pharma-800 border border-pharma-200 hover:bg-pharma-100 transition cursor-pointer">اطلب تاني</button>'
             + '</div>';
         }).join('');
       }
@@ -1173,6 +1237,138 @@
         '<div class="flex items-center justify-between"><span>مواعيد آخر ٧ أيام</span><span class="font-extrabold text-slate-800">' + week.length + '</span></div>'
         + '<div class="flex items-center justify-between"><span>اتسلمت</span><span class="font-extrabold text-emerald-600">' + done + '</span></div>'
         + '<div class="flex items-center justify-between"><span>لسه جديدة</span><span class="font-extrabold text-amber-600">' + pending + '</span></div>';
+    }
+
+    // ---------- reports ----------
+    function renderReports() {
+      const now = Date.now();
+      const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+      const weekAgo = now - 7 * 24 * 3600 * 1000;
+      const today = appointments.filter(function (i) { return new Date(i.createdAt).getTime() >= dayStart.getTime(); });
+      const week = appointments.filter(function (i) { return new Date(i.createdAt).getTime() >= weekAgo; });
+
+      document.getElementById('rep-today').textContent = today.length;
+      document.getElementById('rep-week').textContent = week.length;
+      document.getElementById('rep-total').textContent = appointments.length;
+
+      // average hours from created to delivered (uses updated_at when the row is delivered)
+      const delivered = appointments.filter(function (i) { return i.status === 'تم التسليم' || i.status === 'وصل الصنف'; });
+      if (delivered.length) {
+        const total = delivered.reduce(function (s, i) {
+          const d = (new Date(i.updatedAt).getTime() - new Date(i.createdAt).getTime());
+          return s + (d > 0 ? d : 0);
+        }, 0);
+        const hours = total / delivered.length / 3600000;
+        document.getElementById('rep-avg').textContent = hours < 24
+          ? Math.round(hours) + ' ساعة'
+          : Math.round(hours / 24) + ' يوم';
+      } else {
+        document.getElementById('rep-avg').textContent = '—';
+      }
+
+      // last 7 days bar chart (pure SVG)
+      const days = [];
+      for (let d = 6; d >= 0; d--) {
+        const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - d);
+        const end = new Date(start); end.setDate(end.getDate() + 1);
+        const count = appointments.filter(function (i) {
+          const t = new Date(i.createdAt).getTime();
+          return t >= start.getTime() && t < end.getTime();
+        }).length;
+        days.push({ label: start.toLocaleDateString('ar-EG', { weekday: 'short' }), count: count });
+      }
+      const max = Math.max(1, Math.max.apply(null, days.map(function (d) { return d.count; })));
+      const W = 640, H = 170, pad = 26, bw = (W - pad * 2) / days.length;
+      let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full" role="img" aria-label="مواعيد آخر ٧ أيام">';
+      days.forEach(function (d, idx) {
+        const hgt = Math.round((d.count / max) * (H - 60));
+        const x = pad + idx * bw + bw * 0.18;
+        const y = H - 34 - hgt;
+        svg += '<rect x="' + x + '" y="' + y + '" width="' + (bw * 0.64) + '" height="' + hgt + '" rx="8" fill="#059669" opacity="0.85"></rect>';
+        svg += '<text x="' + (x + bw * 0.32) + '" y="' + (y - 6) + '" text-anchor="middle" font-size="12" fill="#065f46" font-weight="700">' + d.count + '</text>';
+        svg += '<text x="' + (x + bw * 0.32) + '" y="' + (H - 12) + '" text-anchor="middle" font-size="11" fill="#64748b">' + d.label + '</text>';
+      });
+      svg += '</svg>';
+      document.getElementById('rep-chart').innerHTML = svg;
+
+      // top drugs
+      const drugs = {};
+      appointments.forEach(function (i) {
+        const k = (i.itemName || '').trim(); if (!k) return;
+        drugs[k] = (drugs[k] || 0) + 1;
+      });
+      const topDrugs = Object.keys(drugs).map(function (k) { return [k, drugs[k]]; })
+        .sort(function (a, b) { return b[1] - a[1]; }).slice(0, 10);
+      document.getElementById('rep-drugs').innerHTML = topDrugs.length
+        ? topDrugs.map(function (t, i) {
+            return '<div class="flex items-center justify-between gap-2"><span class="truncate">' + (i + 1) + '. ' + escapeHtml(t[0]) + '</span>'
+              + '<span class="text-xs font-bold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full">' + t[1] + '</span></div>';
+          }).join('')
+        : '<p class="text-slate-400">لسه مفيش بيانات.</p>';
+
+      // top customers
+      const cust = {};
+      appointments.forEach(function (i) {
+        const k = (i.customerName || '').trim(); if (!k) return;
+        cust[k] = (cust[k] || 0) + 1;
+      });
+      const topCust = Object.keys(cust).map(function (k) { return [k, cust[k]]; })
+        .sort(function (a, b) { return b[1] - a[1]; }).slice(0, 10);
+      document.getElementById('rep-customers').innerHTML = topCust.length
+        ? topCust.map(function (t, i) {
+            return '<div class="flex items-center justify-between gap-2"><span class="truncate">' + (i + 1) + '. ' + escapeHtml(t[0]) + '</span>'
+              + '<span class="text-xs font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">' + t[1] + '</span></div>';
+          }).join('')
+        : '<p class="text-slate-400">لسه مفيش بيانات.</p>';
+    }
+
+    // ---------- A5 receipt ----------
+    function printReceipt(id) {
+      const item = appointments.find(function (i) { return i.id === id; });
+      if (!item) return;
+      document.getElementById('receipt-body').innerHTML =
+        '<div class="flex justify-between"><span class="text-slate-500">الصنف</span><span class="font-bold">' + escapeHtml(item.itemName) + '</span></div>'
+        + '<div class="flex justify-between"><span class="text-slate-500">العميل</span><span class="font-bold">' + escapeHtml(item.customerName) + '</span></div>'
+        + '<div class="flex justify-between"><span class="text-slate-500">التليفون</span><span class="font-bold" dir="ltr">' + escapeHtml(item.customerPhone) + '</span></div>'
+        + (item.customerAddress ? '<div class="flex justify-between"><span class="text-slate-500">العنوان</span><span class="font-bold">' + escapeHtml(item.customerAddress) + '</span></div>' : '')
+        + '<div class="flex justify-between"><span class="text-slate-500">الدكتور</span><span class="font-bold">' + escapeHtml(item.doctorName) + '</span></div>'
+        + '<div class="flex justify-between"><span class="text-slate-500">الحالة</span><span class="font-bold">' + escapeHtml(item.status) + '</span></div>'
+        + '<div class="flex justify-between"><span class="text-slate-500">تاريخ التسجيل</span><span class="font-bold">' + formatDateTime(item.createdAt) + '</span></div>'
+        + (item.notes ? '<div class="pt-2 border-t border-dashed border-slate-300"><span class="text-slate-500">ملاحظات: </span>' + escapeHtml(item.notes) + '</div>' : '');
+      document.getElementById('receipt').classList.remove('hidden');
+      document.body.classList.add('printing-receipt');
+      setTimeout(function () { window.print(); }, 120);
+      setTimeout(function () {
+        document.body.classList.remove('printing-receipt');
+        document.getElementById('receipt').classList.add('hidden');
+      }, 800);
+    }
+
+    // ---------- "order again" from patient history ----------
+    function reorder(id) {
+      const item = appointments.find(function (i) { return i.id === id; });
+      if (!item) return;
+      closeHistory();
+      switchTab('add');
+      document.getElementById('itemName').value = item.itemName;
+      document.getElementById('customerName').value = item.customerName;
+      document.getElementById('customerPhone').value = item.customerPhone;
+      document.getElementById('customerAddress').value = item.customerAddress;
+      document.getElementById('doctorName').value = item.doctorName;
+      showToast('جاهز — راجع البيانات واضغط حفظ');
+    }
+
+    // ---------- search suggestions ----------
+    function refreshSuggestions() {
+      const drugs = {}, custs = {};
+      appointments.forEach(function (i) {
+        if (i.itemName) drugs[i.itemName] = 1;
+        if (i.customerName) custs[i.customerName] = 1;
+      });
+      const dl = document.getElementById('suggestions');
+      if (!dl) return;
+      dl.innerHTML = Object.keys(drugs).concat(Object.keys(custs))
+        .map(function (v) { return '<option value="' + escapeHtml(v) + '"></option>'; }).join('');
     }
 
     // ---------- keyboard ----------
