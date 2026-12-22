@@ -206,6 +206,15 @@
               class="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500 transition"></textarea>
           </div>
 
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1.5" for="prescriptionFile">
+              صورة الروشتة <span class="text-xs font-normal text-slate-400">(اختياري — كاميرا أو صورة)</span>
+            </label>
+            <input type="file" id="prescriptionFile" accept="image/*" capture="environment"
+              class="w-full text-sm px-3 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 file:mr-3 file:rounded-xl file:border-0 file:bg-pharma-600 file:text-white file:px-3 file:py-1.5 file:text-xs file:font-bold" />
+            <p id="prescription-hint" class="text-[11px] text-slate-400 mt-1">بتترفع مع الموعد وتتخزن في مكان خاص، وتتفتح برابط مؤقت.</p>
+          </div>
+
           <div class="pt-1 flex flex-col sm:flex-row gap-3">
             <button type="submit"
               class="flex-1 bg-pharma-600 hover:bg-pharma-700 active:scale-[.99] text-white font-extrabold py-3.5 px-6 rounded-2xl shadow-soft transition cursor-pointer">
@@ -696,6 +705,7 @@
 
     async function handleLogout() {
       try { if (session) await fetch(SUPABASE_URL + '/auth/v1/logout', { method: 'POST', headers: authHeaders() }); } catch (e) {}
+      disconnectRealtime();
       clearSession();
       setSyncState('err', 'مسجل خروج');
       showLogin();
@@ -753,6 +763,7 @@
         doctorName: r.doctor_name || '',
         status: r.status || STATUS_OPTIONS[0],
         notes: r.notes || '',
+        prescriptionPath: r.prescription_path || '',
         createdAt: r.created_at || new Date().toISOString(),
         updatedAt: r.updated_at || r.created_at || new Date().toISOString(),
       };
@@ -763,6 +774,7 @@
         id: i.id, item_name: i.itemName, customer_name: i.customerName,
         customer_phone: i.customerPhone, customer_address: i.customerAddress,
         doctor_name: i.doctorName, status: i.status, notes: i.notes, created_at: i.createdAt,
+        prescription_path: i.prescriptionPath || null,
       };
     }
 
@@ -919,6 +931,13 @@
       };
       const btn = this.querySelector('button[type="submit"]');
       if (btn) btn.disabled = true;
+      const fileInput = document.getElementById('prescriptionFile');
+      const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+      if (file) {
+        setSyncState('busy', 'بيرفع صورة الروشتة...');
+        try { entry.prescriptionPath = await uploadPrescription(entry.id, file); }
+        catch (e) { showToast('صورة الروشتة مرفوعتش — الموعد هيتحفظ من غيرها', true); }
+      }
       // local-first: show it immediately, push it in the background
       appointments.unshift(Object.assign({}, entry, { updatedAt: entry.createdAt }));
       lastSignature = '';
@@ -1137,6 +1156,8 @@
                 class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">📞 اتصال</a>
               <a href="https://wa.me/${waPhone}?text=${waMsg}" target="_blank" rel="noopener"
                 class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">💬 واتساب</a>
+              ${item.prescriptionPath ? `<button type="button" onclick="openPrescription('${item.prescriptionPath}')"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pharma-50 hover:bg-pharma-100 text-pharma-800 border border-pharma-200 text-xs font-bold transition cursor-pointer">📎 الروشتة</button>` : ''}
               <button type="button" onclick="printReceipt('${item.id}')"
                 class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">🧾 إيصال</button>
               <button type="button" onclick="sendArrived('${item.id}')"
@@ -1237,6 +1258,83 @@
         '<div class="flex items-center justify-between"><span>مواعيد آخر ٧ أيام</span><span class="font-extrabold text-slate-800">' + week.length + '</span></div>'
         + '<div class="flex items-center justify-between"><span>اتسلمت</span><span class="font-extrabold text-emerald-600">' + done + '</span></div>'
         + '<div class="flex items-center justify-between"><span>لسه جديدة</span><span class="font-extrabold text-amber-600">' + pending + '</span></div>';
+    }
+
+    // ---------- prescription images (private bucket) ----------
+    async function uploadPrescription(id, file) {
+      if (!file || !session) return '';
+      const ext = (file.name && file.name.indexOf('.') > -1) ? file.name.split('.').pop().toLowerCase() : 'jpg';
+      const path = id + '.' + (ext === 'png' ? 'png' : 'jpg');
+      const res = await fetch(SUPABASE_URL + '/storage/v1/object/prescriptions/' + encodeURIComponent(path), {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': 'Bearer ' + session.access_token,
+          'Content-Type': file.type || 'image/jpeg',
+          'x-upsert': 'true',
+        },
+        body: file,
+      });
+      if (!res.ok) throw new Error('upload failed ' + res.status);
+      return path;
+    }
+
+    async function openPrescription(path) {
+      if (!path) return;
+      try {
+        const res = await fetch(SUPABASE_URL + '/storage/v1/object/sign/prescriptions/' + encodeURIComponent(path), {
+          method: 'POST',
+          headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ expiresIn: 3600 }),
+        });
+        const data = await res.json();
+        if (data && data.signedURL) window.open(SUPABASE_URL + '/storage/v1' + data.signedURL, '_blank', 'noopener');
+        else showToast('مش قادر أفتح الصورة', true);
+      } catch (e) { showToast('مش قادر أفتح الصورة', true); }
+    }
+
+    // ---------- realtime (raw websocket, no library) ----------
+    let rtSocket = null, rtRef = 1, rtTimer = null, rtRetry = 0;
+
+    function connectRealtime() {
+      if (!session || rtSocket) return;
+      try {
+        const url = SUPABASE_URL.replace('https://', 'wss://') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(SUPABASE_ANON_KEY) + '&vsn=1.0.0';
+        const ws = new WebSocket(url);
+        rtSocket = ws;
+        ws.onopen = function () {
+          rtRetry = 0;
+          ws.send(JSON.stringify({
+            topic: 'realtime:public:appointments',
+            event: 'phx_join',
+            payload: { config: { postgres_changes: [{ event: '*', schema: 'public', table: 'appointments' }] }, access_token: session.access_token },
+            ref: String(rtRef++),
+          }));
+          clearInterval(rtTimer);
+          rtTimer = setInterval(function () {
+            if (ws.readyState === 1) ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(rtRef++) }));
+          }, 25000);
+        };
+        ws.onmessage = function (ev) {
+          let msg = null;
+          try { msg = JSON.parse(ev.data); } catch (e) { return; }
+          if (msg && (msg.event === 'postgres_changes' || msg.event === 'INSERT' || msg.event === 'UPDATE' || msg.event === 'DELETE')) {
+            refresh(false);
+          }
+        };
+        ws.onclose = function () {
+          clearInterval(rtTimer); rtSocket = null;
+          rtRetry++;
+          setTimeout(connectRealtime, Math.min(30000, 2000 * rtRetry));
+        };
+        ws.onerror = function () { try { ws.close(); } catch (e) {} };
+      } catch (e) { rtSocket = null; }
+    }
+
+    function disconnectRealtime() {
+      clearInterval(rtTimer);
+      if (rtSocket) { try { rtSocket.close(); } catch (e) {} }
+      rtSocket = null;
     }
 
     // ---------- reports ----------
@@ -1391,7 +1489,8 @@
       const ok = await refresh(true);
       if (ok) { await migrateLegacy(); await refresh(false); }
       if (pendingCount()) { updateQueueBadge(); flush(); }
-      setInterval(function () { if (document.hidden || !session) return; refresh(false); }, REFRESH_MS);
+      connectRealtime();
+      setInterval(function () { if (document.hidden || !session || rtSocket) return; refresh(false); }, REFRESH_MS * 2);
       document.addEventListener('visibilitychange', function () { if (!document.hidden && session) refresh(false); });
     }
 
