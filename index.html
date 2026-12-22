@@ -19,178 +19,195 @@
     tailwind.config = {
       theme: {
         extend: {
-          fontFamily: {
-            cairo: ['Cairo', 'sans-serif'],
-          },
+          fontFamily: { cairo: ['Cairo', 'sans-serif'] },
           colors: {
             pharma: {
-              50: '#ecfdf5',
-              100: '#d1fae5',
-              500: '#10b981',
-              600: '#059669',
-              700: '#047857',
-              800: '#065f46',
+              50: '#ecfdf5', 100: '#d1fae5', 200: '#a7f3d0',
+              500: '#10b981', 600: '#059669', 700: '#047857', 800: '#065f46', 900: '#064e3b'
             }
+          },
+          boxShadow: {
+            soft: '0 1px 2px rgba(6,78,59,0.06), 0 8px 24px -12px rgba(6,78,59,0.25)'
           }
         }
       }
     }
   </script>
   <style>
-    body {
-      font-family: 'Cairo', sans-serif;
-      background-color: #f3f7f5;
+    body { font-family: 'Cairo', sans-serif; background-color: #f4f8f6; }
+    .fade-in { animation: fade .25s ease-out both; }
+    @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; }
+      article { break-inside: avoid; box-shadow: none !important; border-color: #e2e8f0 !important; }
     }
   </style>
 </head>
 <body class="text-slate-800 min-h-screen flex flex-col">
-  <!-- Login screen -->
-  <div id="login-screen" class="fixed inset-0 z-50 bg-[#f3f7f5] flex items-center justify-center px-4">
-    <div class="w-full max-w-md">
-      <div class="text-center mb-6">
-        <div class="w-14 h-14 rounded-2xl bg-pharma-700 text-white flex items-center justify-center text-3xl font-bold mx-auto">✚</div>
-        <h1 class="text-2xl font-extrabold text-pharma-800 mt-3">مواعدات صيدلية فاطمة مصطفى</h1>
-        <p class="text-sm text-slate-500 mt-1">اكتب اسم المستخدم والباسورد عشان تشوف المواعيد</p>
+
+  <!-- ================= LOGIN ================= -->
+  <div id="login-screen" class="fixed inset-0 z-50 bg-[#f4f8f6] overflow-y-auto">
+    <div class="min-h-full grid lg:grid-cols-2">
+      <div class="hidden lg:block relative">
+        <img src="hero.jpg" alt="رفوف أدوية في صيدلية" class="absolute inset-0 w-full h-full object-cover" />
+        <div class="absolute inset-0 bg-gradient-to-t from-pharma-900/80 via-pharma-900/30 to-transparent"></div>
+        <div class="absolute bottom-10 right-10 text-white">
+          <p class="text-3xl font-extrabold leading-snug">كل موعد دواء<br />في مكان واحد</p>
+          <p class="text-emerald-100 mt-2 text-sm">تسجيل ومتابعة طلبات العملاء — متزامن بين كل الأجهزة</p>
+        </div>
       </div>
-      <form id="login-form" class="bg-white rounded-2xl shadow-sm border border-emerald-100 p-6 space-y-4">
-        <div>
-          <label class="block text-sm font-bold text-slate-700 mb-1" for="loginUser">اسم المستخدم</label>
-          <input type="text" id="loginUser" required autocomplete="username" autocapitalize="off" spellcheck="false"
-            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500" />
+
+      <div class="flex items-center justify-center px-5 py-12">
+        <div class="w-full max-w-sm">
+          <div class="text-center mb-8">
+            <div class="w-16 h-16 rounded-2xl bg-pharma-700 text-white flex items-center justify-center text-4xl font-bold mx-auto shadow-soft">✚</div>
+            <h1 class="text-2xl font-extrabold text-pharma-900 mt-4">مواعدات صيدلية فاطمة مصطفى</h1>
+            <p class="text-sm text-slate-500 mt-1">اكتب اسم المستخدم والباسورد عشان تشوف المواعيد</p>
+          </div>
+
+          <form id="login-form" class="bg-white rounded-3xl shadow-soft border border-emerald-100/70 p-7 space-y-4">
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1.5" for="loginUser">اسم المستخدم</label>
+              <input type="text" id="loginUser" required autocomplete="username" autocapitalize="off" spellcheck="false"
+                class="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500 focus:border-pharma-500 transition" />
+            </div>
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1.5" for="loginPassword">الباسورد</label>
+              <input type="password" id="loginPassword" required autocomplete="current-password" dir="ltr"
+                class="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500 focus:border-pharma-500 transition text-left" />
+            </div>
+            <p id="login-error" class="hidden text-sm font-bold text-red-700 bg-red-50 border border-red-200 rounded-2xl px-4 py-2.5"></p>
+            <button type="submit" id="login-btn"
+              class="w-full bg-pharma-600 hover:bg-pharma-700 active:scale-[.99] text-white font-extrabold py-3.5 rounded-2xl shadow-soft transition cursor-pointer">
+              دخول
+            </button>
+          </form>
+          <p class="text-center text-xs text-slate-400 mt-5">البيانات محفوظة على السحابة ومتزامنة بين الأجهزة</p>
         </div>
-        <div>
-          <label class="block text-sm font-bold text-slate-700 mb-1" for="loginPassword">الباسورد</label>
-          <input type="password" id="loginPassword" required autocomplete="current-password" dir="ltr"
-            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 text-left" />
-        </div>
-        <p id="login-error" class="hidden text-sm font-bold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></p>
-        <button type="submit" id="login-btn"
-          class="w-full bg-pharma-600 hover:bg-pharma-700 text-white font-bold py-3 px-6 rounded-xl shadow-sm transition cursor-pointer">
-          دخول
-        </button>
-      </form>
-      <p class="text-center text-xs text-slate-400 mt-4">البيانات محفوظة على السحابة ومتزامنة بين الأجهزة</p>
+      </div>
     </div>
   </div>
 
-
-  <!-- Header -->
-  <header class="bg-pharma-700 text-white shadow-md sticky top-0 z-30">
-    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+  <!-- ================= HEADER ================= -->
+  <header class="bg-pharma-800 text-white sticky top-0 z-30 shadow-soft no-print">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-2xl font-bold">
-          ✚
-        </div>
+        <div class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center text-2xl font-bold">✚</div>
         <div>
-          <h1 class="text-xl font-extrabold leading-tight">مواعدات صيدلية فاطمة مصطفى</h1>
-          <p class="text-xs text-emerald-100">تسجيل ومتابعة طلبات ومواعيد الأدوية</p>
-          <div class="flex items-center gap-2 mt-1">
+          <h1 class="text-lg sm:text-xl font-extrabold leading-tight">مواعدات صيدلية فاطمة مصطفى</h1>
+          <p class="text-[11px] text-emerald-100/90">تسجيل ومتابعة طلبات ومواعيد الأدوية</p>
+          <div class="flex items-center gap-2 mt-1.5 flex-wrap">
             <span id="sync-state" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">جاري التحميل...</span>
             <button id="install-btn" type="button" onclick="promptInstall()"
               class="hidden text-[11px] font-bold px-2.5 py-1 rounded-full bg-white text-pharma-800 hover:bg-emerald-50 transition cursor-pointer">
               ⤓ ثبّت التطبيق
             </button>
             <button id="logout-btn" type="button" onclick="handleLogout()"
-              class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/20 hover:bg-white/30 text-white transition cursor-pointer">
+              class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white transition cursor-pointer">
               خروج
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Navigation Tabs -->
-      <nav class="flex bg-pharma-800/70 p-1 rounded-xl gap-1 w-full sm:w-auto">
+      <nav class="flex bg-pharma-900/50 p-1 rounded-2xl gap-1 w-full sm:w-auto">
         <button id="tab-add" onclick="switchTab('add')"
-          class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-pharma-800 shadow-sm">
-          + تسجيل موعد جديد
+          class="flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-pharma-800 shadow-sm">
+          + موعد جديد
         </button>
         <button id="tab-list" onclick="switchTab('list')"
-          class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-bold transition text-emerald-100 hover:bg-white/10">
-          قائمة المواعيد (<span id="nav-count">0</span>)
+          class="flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-bold transition text-emerald-100 hover:bg-white/10">
+          المواعيد (<span id="nav-count">0</span>)
         </button>
       </nav>
     </div>
   </header>
 
-  <!-- Main Content -->
-  <main class="max-w-5xl mx-auto w-full px-4 py-6 flex-1">
+  <main class="max-w-6xl mx-auto w-full px-4 py-6 flex-1">
 
-    <!-- Toast Notification -->
-    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2">
+    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-lg text-sm font-semibold flex items-center gap-2 no-print">
       <span>✅</span>
       <span id="toast-msg">تم الحفظ بنجاح</span>
     </div>
 
-    <div id="offline-bar" class="hidden mb-4 bg-amber-50 border border-amber-300 text-amber-900 text-sm font-bold rounded-xl px-4 py-3 text-center">
+    <div id="offline-bar" class="hidden mb-4 bg-amber-50 border border-amber-300 text-amber-900 text-sm font-bold rounded-2xl px-4 py-3 text-center">
       النت واقف — التعديلات مش بتتحفظ دلوقتي. أول ما النت يرجع هيتحفظ تلقائي.
     </div>
 
-    <!-- PAGE 1: Add New Appointment -->
+    <!-- ================= ADD ================= -->
     <section id="page-add" class="max-w-2xl mx-auto">
-      <div class="bg-white rounded-2xl shadow-sm border border-emerald-100 p-6 sm:p-8">
-        <div class="mb-6">
-          <h2 class="text-xl font-extrabold text-pharma-800">تسجيل موعد صنف جديد</h2>
-          <p class="text-sm text-slate-500 mt-1">املأ البيانات التالية لحفظ الموعد في قائمة المتابعة.</p>
+      <div class="bg-white rounded-3xl shadow-soft border border-emerald-100/70 overflow-hidden">
+        <div class="relative h-28 sm:h-32">
+          <img src="counter.jpg" alt="كاونتر صيدلية" class="absolute inset-0 w-full h-full object-cover" />
+          <div class="absolute inset-0 bg-gradient-to-l from-pharma-900/70 to-pharma-900/20"></div>
+          <div class="absolute inset-0 flex items-center px-6">
+            <div>
+              <h2 class="text-white text-xl font-extrabold">تسجيل موعد صنف جديد</h2>
+              <p class="text-emerald-100 text-xs mt-1">املأ البيانات وبتحفظ على طول في السحابة</p>
+            </div>
+          </div>
         </div>
 
-        <form id="appointment-form" class="space-y-4">
+        <form id="appointment-form" class="p-6 sm:p-8 space-y-4">
           <div>
-            <label class="block text-sm font-bold text-slate-700 mb-1" for="itemName">
+            <label class="block text-sm font-bold text-slate-700 mb-1.5" for="itemName">
               اسم الصنف المطلوب <span class="text-red-500">*</span>
             </label>
             <input type="text" id="itemName" required placeholder="مثال: أوجمنتين 1 جم أقراص"
-              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 focus:border-pharma-500" />
+              class="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500 transition" />
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-sm font-bold text-slate-700 mb-1" for="customerName">
+              <label class="block text-sm font-bold text-slate-700 mb-1.5" for="customerName">
                 اسم العميل <span class="text-red-500">*</span>
               </label>
               <input type="text" id="customerName" required placeholder="مثال: أ. محمد أحمد"
-                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 focus:border-pharma-500" />
+                class="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500 transition" />
             </div>
-
             <div>
-              <label class="block text-sm font-bold text-slate-700 mb-1" for="customerPhone">
-                رقم تليفون العميل <span class="text-red-500">*</span>
+              <label class="block text-sm font-bold text-slate-700 mb-1.5" for="customerPhone">
+                رقم التليفون <span class="text-red-500">*</span>
               </label>
-              <input type="tel" id="customerPhone" required placeholder="01xxxxxxxxx"
-                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 focus:border-pharma-500 text-left" dir="ltr" />
+              <input type="tel" id="customerPhone" required placeholder="01xxxxxxxxx" inputmode="tel"
+                class="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500 transition text-left" dir="ltr" />
             </div>
           </div>
 
           <div>
-            <label class="block text-sm font-bold text-slate-700 mb-1" for="customerAddress">
-              عنوان العميل <span class="text-xs font-normal text-slate-400">(اختياري)</span>
+            <label class="block text-sm font-bold text-slate-700 mb-1.5" for="customerAddress">
+              العنوان <span class="text-xs font-normal text-slate-400">(اختياري)</span>
             </label>
             <input type="text" id="customerAddress" placeholder="مثال: شارع ... عمارة ... شقة ..."
-              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 focus:border-pharma-500" />
+              class="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500 transition" />
           </div>
 
           <div>
-            <label class="block text-sm font-bold text-slate-700 mb-1" for="doctorName">
-              اسم الدكتور اللي عمل الموعد <span class="text-red-500">*</span>
+            <label class="block text-sm font-bold text-slate-700 mb-1.5" for="doctorName">
+              اسم الدكتور <span class="text-red-500">*</span>
             </label>
             <input type="text" id="doctorName" required placeholder="مثال: د. فاطمة / د. إسلام"
-              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 focus:border-pharma-500" />
+              class="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500 transition" />
           </div>
 
           <div>
-            <label class="block text-sm font-bold text-slate-700 mb-1" for="initialNote">
+            <label class="block text-sm font-bold text-slate-700 mb-1.5" for="initialNote">
               ملاحظة مبدئية <span class="text-xs font-normal text-slate-400">(اختياري)</span>
             </label>
-            <textarea id="initialNote" rows="2" placeholder="أي تفاصيل إضافية عن الكمية أو الشركة..."
-              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 focus:border-pharma-500"></textarea>
+            <textarea id="initialNote" rows="2" placeholder="أي تفاصيل عن الكمية أو الشركة..."
+              class="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500 transition"></textarea>
           </div>
 
-          <div class="pt-2 flex flex-col sm:flex-row gap-3">
+          <div class="pt-1 flex flex-col sm:flex-row gap-3">
             <button type="submit"
-              class="flex-1 bg-pharma-600 hover:bg-pharma-700 text-white font-bold py-3 px-6 rounded-xl shadow-sm transition cursor-pointer">
+              class="flex-1 bg-pharma-600 hover:bg-pharma-700 active:scale-[.99] text-white font-extrabold py-3.5 px-6 rounded-2xl shadow-soft transition cursor-pointer">
               💾 حفظ الموعد
             </button>
             <button type="button" onclick="switchTab('list')"
-              class="sm:w-auto bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 px-5 rounded-xl transition cursor-pointer">
+              class="sm:w-auto bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3.5 px-6 rounded-2xl transition cursor-pointer">
               عرض المواعيد
             </button>
           </div>
@@ -198,81 +215,235 @@
       </div>
     </section>
 
-    <!-- PAGE 2: Appointments List -->
+    <!-- ================= LIST ================= -->
     <section id="page-list" class="hidden space-y-5">
 
-      <!-- Quick Stats -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-          <p class="text-xs font-semibold text-slate-500">إجمالي المواعيد</p>
+      <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-soft">
+          <p class="text-[11px] font-semibold text-slate-500">إجمالي المواعيد</p>
           <p id="stat-total" class="text-2xl font-extrabold text-slate-800 mt-1">0</p>
         </div>
-        <div class="bg-white rounded-2xl p-4 border border-amber-200 shadow-sm">
-          <p class="text-xs font-semibold text-amber-700">جديد / لم يُطلب</p>
+        <div class="bg-white rounded-2xl p-4 border border-amber-200 shadow-soft">
+          <p class="text-[11px] font-semibold text-amber-700">جديد / لم يُطلب</p>
           <p id="stat-pending" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
         </div>
-        <div class="bg-white rounded-2xl p-4 border border-blue-200 shadow-sm">
-          <p class="text-xs font-semibold text-blue-700">تم الطلب</p>
+        <div class="bg-white rounded-2xl p-4 border border-blue-200 shadow-soft">
+          <p class="text-[11px] font-semibold text-blue-700">تم الطلب</p>
           <p id="stat-ordered" class="text-2xl font-extrabold text-blue-600 mt-1">0</p>
         </div>
-        <div class="bg-white rounded-2xl p-4 border border-emerald-200 shadow-sm">
-          <p class="text-xs font-semibold text-emerald-700">وصل / تم التسليم</p>
+        <div class="bg-white rounded-2xl p-4 border border-emerald-200 shadow-soft">
+          <p class="text-[11px] font-semibold text-emerald-700">وصل / تم التسليم</p>
           <p id="stat-done" class="text-2xl font-extrabold text-emerald-600 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-teal-200 shadow-soft">
+          <p class="text-[11px] font-semibold text-teal-700">مواعيد النهاردة</p>
+          <p id="stat-today" class="text-2xl font-extrabold text-teal-600 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-rose-200 shadow-soft">
+          <p class="text-[11px] font-semibold text-rose-700">متأخرة (+24 ساعة)</p>
+          <p id="stat-overdue" class="text-2xl font-extrabold text-rose-600 mt-1">0</p>
         </div>
       </div>
 
-      <!-- Search & Filter -->
-      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3">
-        <input type="text" id="searchInput" oninput="renderList()"
-          placeholder="ابحث باسم الصنف، العميل، الرقم، أو الدكتور..."
-          class="flex-1 px-4 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 text-sm" />
-        <select id="statusFilter" onchange="renderList()"
-          class="sm:w-52 px-4 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 text-sm bg-white">
-          <option value="all">كل الحالات</option>
-          <option value="جديد / لم يُطلب">جديد / لم يُطلب</option>
-          <option value="تم الطلب">تم الطلب</option>
-          <option value="ناقص">ناقص</option>
-          <option value="وصل الصنف">وصل الصنف</option>
-          <option value="تم التسليم">تم التسليم</option>
-        </select>
+      <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-soft space-y-3 no-print">
+        <div class="flex flex-col lg:flex-row gap-3">
+          <input type="text" id="searchInput" oninput="renderList()"
+            placeholder="ابحث بالصنف، العميل، الرقم، الدكتور أو الملاحظات…  (اختصار: /)"
+            class="flex-1 px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500 text-sm" />
+          <div class="flex gap-2 flex-wrap">
+            <select id="statusFilter" onchange="renderList()"
+              class="flex-1 lg:flex-none lg:w-44 px-3 py-2.5 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pharma-500 text-sm bg-white">
+              <option value="all">كل الحالات</option>
+              <option value="جديد / لم يُطلب">جديد / لم يُطلب</option>
+              <option value="تم الطلب">تم الطلب</option>
+              <option value="ناقص">ناقص</option>
+              <option value="وصل الصنف">وصل الصنف</option>
+              <option value="تم التسليم">تم التسليم</option>
+            </select>
+            <select id="periodFilter" onchange="renderList()"
+              class="flex-1 lg:flex-none lg:w-36 px-3 py-2.5 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pharma-500 text-sm bg-white">
+              <option value="all">كل الفترات</option>
+              <option value="today">النهاردة</option>
+              <option value="7">آخر ٧ أيام</option>
+            </select>
+            <select id="sortBy" onchange="renderList()"
+              class="flex-1 lg:flex-none lg:w-40 px-3 py-2.5 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-pharma-500 text-sm bg-white">
+              <option value="newest">الأحدث أولاً</option>
+              <option value="oldest">الأقدم أولاً</option>
+              <option value="name">بالاسم</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+          <button onclick="exportCsv()" class="text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">⬇ تصدير CSV</button>
+          <button onclick="window.print()" class="text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🖨 طباعة القائمة</button>
+          <span class="text-[11px] text-slate-400 self-center">اختصارات: / بحث · N موعد جديد · Esc إغلاق</span>
+        </div>
       </div>
 
-      <!-- List Container -->
       <div id="appointments-container" class="space-y-4"></div>
 
-      <!-- Empty State -->
-      <div id="empty-state" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
-        <p class="text-4xl mb-3">📋</p>
-        <p class="font-bold text-slate-700 text-lg">لا توجد مواعيد مسجلة حالياً</p>
-        <p class="text-sm text-slate-500 mt-1">ابدأ بإضافة أول موعد من صفحة تسجيل موعد جديد.</p>
+      <div id="empty-state" class="hidden bg-white rounded-3xl border border-dashed border-slate-300 p-8 text-center shadow-soft">
+        <img src="hero.jpg" alt="رفوف أدوية" class="w-40 h-28 object-cover rounded-2xl mx-auto opacity-80" />
+        <p class="font-extrabold text-slate-700 text-lg mt-4">مفيش مواعيد هنا لسه</p>
+        <p class="text-sm text-slate-500 mt-1">سجّل أول موعد وهيبان على طول في كل الأجهزة.</p>
         <button onclick="switchTab('add')"
-          class="mt-4 bg-pharma-600 hover:bg-pharma-700 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition cursor-pointer">
+          class="mt-4 bg-pharma-600 hover:bg-pharma-700 text-white text-sm font-bold px-6 py-2.5 rounded-2xl transition cursor-pointer">
           + تسجيل موعد جديد
         </button>
       </div>
 
     </section>
-
   </main>
 
-  <footer class="text-center text-xs text-slate-400 py-4">
+  <footer class="text-center text-xs text-slate-400 py-5">
     مواعدات صيدلية فاطمة مصطفى • البيانات محفوظة على السحابة ومتزامنة بين كل الأجهزة
     <p class="mt-2 text-[10px] tracking-[0.2em] text-slate-400 uppercase">CREATED BY MOHAMED EMAD</p>
   </footer>
 
+  <!-- ================= EDIT MODAL ================= -->
+  <div id="edit-modal" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center px-4 no-print">
+    <div class="bg-white rounded-3xl shadow-xl w-full max-w-lg p-6 fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-extrabold text-pharma-900">تعديل بيانات الموعد</h3>
+        <button onclick="closeEdit()" class="text-slate-400 hover:text-slate-700 text-xl leading-none cursor-pointer">✕</button>
+      </div>
+      <form id="edit-form" class="space-y-3">
+        <input type="hidden" id="editId" />
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">اسم الصنف</label>
+          <input id="editItem" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">اسم العميل</label>
+            <input id="editCustomer" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">رقم التليفون</label>
+            <input id="editPhone" required dir="ltr" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500 text-left" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">العنوان</label>
+          <input id="editAddress" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">اسم الدكتور</label>
+          <input id="editDoctor" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500" />
+        </div>
+        <p id="edit-error" class="hidden text-sm font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></p>
+        <div class="flex gap-3 pt-1">
+          <button type="submit" class="flex-1 bg-pharma-600 hover:bg-pharma-700 text-white font-bold py-3 rounded-2xl transition cursor-pointer">حفظ التعديل</button>
+          <button type="button" onclick="closeEdit()" class="px-5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-2xl transition cursor-pointer">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     // ============================================================
-    //  Supabase backend (REST) — replaces the old localStorage store
+    //  Supabase backend (REST) + Auth
     // ============================================================
     const SUPABASE_URL = 'https://qjlzrkknhqpaxljlyteh.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_sPqu4AFrwBa0iILguNKoCA_cqgnRdkF';
     const TABLE_URL = SUPABASE_URL + '/rest/v1/appointments';
-    const BASE_HEADERS = {
-      'apikey': SUPABASE_ANON_KEY,
-      'Content-Type': 'application/json',
-    };
+    const REFRESH_MS = 12000;
+    const LEGACY_KEY = 'fatima_pharmacy_appointments_v1';
+    const SESSION_KEY = 'fatima_pharmacy_session_v1';
+    const LOGIN_EMAIL = 'fatima@fatima-pharmacy.app';
+    const USER_ALIASES = { 'fatma': 1, 'fatima': 1, 'فاطمة': 1, 'فاطمه': 1 };
 
-    // ---------- auth (Supabase Auth, email + password) ----------
+    const STATUS_STYLES = {
+      'جديد / لم يُطلب': 'bg-amber-100 text-amber-800 border-amber-200',
+      'تم الطلب': 'bg-blue-100 text-blue-800 border-blue-200',
+      'ناقص': 'bg-red-100 text-red-800 border-red-200',
+      'وصل الصنف': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+      'تم التسليم': 'bg-slate-200 text-slate-700 border-slate-300',
+    };
+    const STATUS_OPTIONS = Object.keys(STATUS_STYLES);
+
+    let session = null;
+    let submitting = false;
+    let appointments = [];
+    let lastSignature = '';
+    const noteTimers = {};
+
+    // ---------- helpers ----------
+    function cleanText(v) { return (v || '').replace(/\s+/g, ' ').trim(); }
+
+    function normalizePhone(raw) {
+      let d = (raw || '').replace(/[^0-9+]/g, '');
+      if (d.indexOf('+20') === 0) d = '0' + d.slice(3);
+      else if (d.indexOf('0020') === 0) d = '0' + d.slice(4);
+      else if (d.indexOf('20') === 0 && d.length === 12) d = '0' + d.slice(2);
+      return d;
+    }
+    function isValidEgyptPhone(raw) { return /^01[0125][0-9]{8}$/.test(normalizePhone(raw)); }
+
+    // Arabic-aware search normalisation (أ/إ/آ → ا, ة → ه, ى → ي, strip diacritics)
+    function norm(s) {
+      return (s || '').toString().toLowerCase()
+        .replace(/[\u064B-\u065F\u0670]/g, '')
+        .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىئ]/g, 'ي')
+        .replace(/[ؤ]/g, 'و').replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text || '';
+      return div.innerHTML;
+    }
+
+    function newId() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
+
+    function setSyncState(kind, text) {
+      const el = document.getElementById('sync-state');
+      if (!el) return;
+      const cls = kind === 'ok' ? 'bg-emerald-100 text-emerald-800'
+        : kind === 'busy' ? 'bg-amber-100 text-amber-800'
+          : 'bg-red-100 text-red-800';
+      el.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full ' + cls;
+      el.textContent = text;
+    }
+
+    function showToast(msg, isError) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('hidden');
+      if (isError) toast.classList.add('bg-red-600'); else toast.classList.remove('bg-red-600');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toast.classList.add('hidden'), 3200);
+    }
+
+    // ---------- PWA ----------
+    let deferredInstall = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault(); deferredInstall = e;
+      const btn = document.getElementById('install-btn'); if (btn) btn.classList.remove('hidden');
+    });
+    window.addEventListener('appinstalled', function () {
+      deferredInstall = null;
+      const btn = document.getElementById('install-btn'); if (btn) btn.classList.add('hidden');
+      showToast('تم تثبيت التطبيق على الجهاز');
+    });
+    async function promptInstall() {
+      if (!deferredInstall) { showToast('التثبيت مش متاح من المتصفح ده — استخدم قائمة المتصفح «تثبيت التطبيق»'); return; }
+      deferredInstall.prompt();
+      try { await deferredInstall.userChoice; } catch (e) {}
+      deferredInstall = null;
+      const btn = document.getElementById('install-btn'); if (btn) btn.classList.add('hidden');
+    }
+    function updateOnlineBar() {
+      const bar = document.getElementById('offline-bar');
+      if (!bar) return;
+      if (navigator.onLine) bar.classList.add('hidden'); else bar.classList.remove('hidden');
+    }
+    window.addEventListener('online', function () { updateOnlineBar(); if (session) refresh(false); });
+    window.addEventListener('offline', updateOnlineBar);
+
+    // ---------- auth ----------
     function loadSession() {
       try {
         const raw = localStorage.getItem(SESSION_KEY);
@@ -281,42 +452,29 @@
         return (s && s.access_token) ? s : null;
       } catch (e) { return null; }
     }
-
-    function saveSession(s) {
-      session = s;
-      try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {}
-    }
-
-    function clearSession() {
-      session = null;
-      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
-    }
+    function saveSession(s) { session = s; try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {} }
+    function clearSession() { session = null; try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
 
     function authHeaders(extra) {
-      const h = Object.assign({}, BASE_HEADERS, extra || {});
+      const h = Object.assign({ 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' }, extra || {});
       if (session && session.access_token) h['Authorization'] = 'Bearer ' + session.access_token;
       return h;
     }
 
     function showLogin(message) {
-      const el = document.getElementById('login-screen');
-      if (el) el.classList.remove('hidden');
+      const el = document.getElementById('login-screen'); if (el) el.classList.remove('hidden');
       const err = document.getElementById('login-error');
       if (err) {
         if (message) { err.textContent = message; err.classList.remove('hidden'); }
         else { err.textContent = ''; err.classList.add('hidden'); }
       }
-      appointments = [];
-      lastSignature = '';
+      appointments = []; lastSignature = '';
+      updateCounts([]);
     }
-
     function showApp() {
-      const el = document.getElementById('login-screen');
-      if (el) el.classList.add('hidden');
-      const err = document.getElementById('login-error');
-      if (err) err.classList.add('hidden');
-      const p = document.getElementById('loginPassword');
-      if (p) p.value = '';
+      const el = document.getElementById('login-screen'); if (el) el.classList.add('hidden');
+      const err = document.getElementById('login-error'); if (err) err.classList.add('hidden');
+      const p = document.getElementById('loginPassword'); if (p) p.value = '';
     }
 
     async function signIn(email, password) {
@@ -328,11 +486,8 @@
       let data = null;
       try { data = await res.json(); } catch (e) {}
       if (!res.ok || !data || !data.access_token) {
-        const code = (data && (data.error_code || data.error || data.msg)) || '';
-        if (String(code).indexOf('invalid') !== -1 || res.status === 400 || res.status === 401) {
-          throw new Error('اسم المستخدم أو الباسورد غلط.');
-        }
-        throw new Error('مش قادر أسجل الدخول دلوقتي. جرب تاني.');
+        if (data && data.error_code === 'email_not_confirmed') throw new Error('الحساب محتاج تأكيد. كلم المسؤول.');
+        throw new Error('اسم المستخدم أو الباسورد غلط.');
       }
       saveSession({
         access_token: data.access_token,
@@ -366,18 +521,12 @@
 
     async function ensureFresh() {
       if (!session) return false;
-      if (session.expires_at && Date.now() > session.expires_at) {
-        return await refreshSession();
-      }
+      if (session.expires_at && Date.now() > session.expires_at) return await refreshSession();
       return true;
     }
 
     async function handleLogout() {
-      try {
-        if (session) {
-          await fetch(SUPABASE_URL + '/auth/v1/logout', { method: 'POST', headers: authHeaders() });
-        }
-      } catch (e) {}
+      try { if (session) await fetch(SUPABASE_URL + '/auth/v1/logout', { method: 'POST', headers: authHeaders() }); } catch (e) {}
       clearSession();
       setSyncState('err', 'مسجل خروج');
       showLogin();
@@ -385,167 +534,26 @@
 
     document.getElementById('login-form').addEventListener('submit', async function (e) {
       e.preventDefault();
-      const rawUser = document.getElementById('loginUser').value.trim().toLowerCase();
+      const rawUser = norm(document.getElementById('loginUser').value);
       const password = document.getElementById('loginPassword').value;
-      const USERS = { 'fatma': 1, 'fatima': 1, 'فاطمة': 1, 'فاطمه': 1 };
-      const email = USERS[rawUser] ? 'fatima@fatima-pharmacy.app' : '';
       const btn = document.getElementById('login-btn');
       const err = document.getElementById('login-error');
       err.classList.add('hidden');
-      btn.disabled = true;
-      btn.textContent = 'بيدخل...';
+      btn.disabled = true; btn.textContent = 'بيدخل...';
       try {
-        if (!email) throw new Error('اسم المستخدم أو الباسورد غلط.');
-        await signIn(email, password);
+        if (!USER_ALIASES[rawUser]) throw new Error('اسم المستخدم أو الباسورد غلط.');
+        await signIn(LOGIN_EMAIL, password);
         showApp();
         await startApp();
       } catch (ex) {
         err.textContent = ex.message || 'مش قادر أسجل الدخول دلوقتي.';
         err.classList.remove('hidden');
       } finally {
-        btn.disabled = false;
-        btn.textContent = 'دخول';
+        btn.disabled = false; btn.textContent = 'دخول';
       }
     });
-    const REFRESH_MS = 12000;            // sync poll between devices
-    const LEGACY_KEY = 'fatima_pharmacy_appointments_v1';
-    const SESSION_KEY = 'fatima_pharmacy_session_v1';
-    let session = null;                  // { access_token, refresh_token, expires_at, email }
 
-    const STATUS_STYLES = {
-      'جديد / لم يُطلب': 'bg-amber-100 text-amber-800 border-amber-200',
-      'تم الطلب': 'bg-blue-100 text-blue-800 border-blue-200',
-      'ناقص': 'bg-red-100 text-red-800 border-red-200',
-      'وصل الصنف': 'bg-emerald-100 text-emerald-800 border-emerald-200',
-      'تم التسليم': 'bg-slate-200 text-slate-700 border-slate-300',
-    };
-    const STATUS_OPTIONS = Object.keys(STATUS_STYLES);
-
-    let submitting = false;      // guards against double submits
-    let appointments = [];       // in-memory cache of what is on the server
-    let lastSignature = '';      // used to avoid pointless re-renders
-    const noteTimers = {};       // debounce timers for note auto-save
-
-    // ---------- small helpers ----------
-    function setSyncState(kind, text) {
-      const el = document.getElementById('sync-state');
-      if (!el) return;
-      const cls = kind === 'ok'
-        ? 'bg-emerald-100 text-emerald-800'
-        : kind === 'busy'
-          ? 'bg-amber-100 text-amber-800'
-          : 'bg-red-100 text-red-800';
-      el.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full ' + cls;
-      el.textContent = text;
-    }
-
-    function showToast(msg, isError) {
-      const toast = document.getElementById('toast');
-      document.getElementById('toast-msg').textContent = msg;
-      toast.classList.remove('hidden');
-      if (isError) toast.classList.add('bg-red-600');
-      else toast.classList.remove('bg-red-600');
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => toast.classList.add('hidden'), 3000);
-    }
-
-    function escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text || '';
-      return div.innerHTML;
-    }
-
-    function cleanText(v) {
-      return (v || '').replace(/\s+/g, ' ').trim();
-    }
-
-    // Egyptian mobile numbers: 01[0125]xxxxxxxx  (accepts +20 / 0020 / spaces / dashes)
-    function normalizePhone(raw) {
-      let d = (raw || '').replace(/[^0-9+]/g, '');
-      if (d.indexOf('+20') === 0) d = '0' + d.slice(3);
-      else if (d.indexOf('0020') === 0) d = '0' + d.slice(4);
-      else if (d.indexOf('20') === 0 && d.length === 12) d = '0' + d.slice(2);
-      return d;
-    }
-
-    function isValidEgyptPhone(raw) {
-      const d = normalizePhone(raw);
-      return /^01[0125][0-9]{8}$/.test(d);
-    }
-
-    // ---------- PWA install ----------
-    let deferredInstall = null;
-
-    window.addEventListener('beforeinstallprompt', function (e) {
-      e.preventDefault();
-      deferredInstall = e;
-      const btn = document.getElementById('install-btn');
-      if (btn) btn.classList.remove('hidden');
-    });
-
-    window.addEventListener('appinstalled', function () {
-      deferredInstall = null;
-      const btn = document.getElementById('install-btn');
-      if (btn) btn.classList.add('hidden');
-      showToast('تم تثبيت التطبيق على الجهاز');
-    });
-
-    async function promptInstall() {
-      if (!deferredInstall) { showToast('التثبيت مش متاح من المتصفح ده — استخدم قائمة المتصفح «تثبيت التطبيق»'); return; }
-      deferredInstall.prompt();
-      try {
-        const choice = await deferredInstall.userChoice;
-        if (choice && choice.outcome === 'accepted') showToast('بنثبت التطبيق...');
-      } catch (e) {}
-      deferredInstall = null;
-      const btn = document.getElementById('install-btn');
-      if (btn) btn.classList.add('hidden');
-    }
-
-    function updateOnlineBar() {
-      const bar = document.getElementById('offline-bar');
-      if (!bar) return;
-      if (navigator.onLine) bar.classList.add('hidden');
-      else bar.classList.remove('hidden');
-    }
-
-    window.addEventListener('online', function () { updateOnlineBar(); if (session) refresh(false); });
-    window.addEventListener('offline', updateOnlineBar);
-
-    function newId() {
-      return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-    }
-
-    // ---------- mapping between DB rows and app objects ----------
-    function rowToItem(r) {
-      return {
-        id: r.id,
-        itemName: r.item_name || '',
-        customerName: r.customer_name || '',
-        customerPhone: r.customer_phone || '',
-        customerAddress: r.customer_address || '',
-        doctorName: r.doctor_name || '',
-        status: r.status || STATUS_OPTIONS[0],
-        notes: r.notes || '',
-        createdAt: r.created_at || new Date().toISOString(),
-      };
-    }
-
-    function itemToRow(i) {
-      return {
-        id: i.id,
-        item_name: i.itemName,
-        customer_name: i.customerName,
-        customer_phone: i.customerPhone,
-        customer_address: i.customerAddress,
-        doctor_name: i.doctorName,
-        status: i.status,
-        notes: i.notes,
-        created_at: i.createdAt,
-      };
-    }
-
-    // ---------- REST calls ----------
+    // ---------- REST ----------
     async function apiRequest(url, options, retried) {
       await ensureFresh();
       const opts = Object.assign({ method: 'GET', cache: 'no-store' }, options || {});
@@ -553,8 +561,7 @@
       const res = await fetch(url, opts);
       if (res.status === 401 && !retried) {
         if (await refreshSession()) return apiRequest(url, options, true);
-        clearSession();
-        showLogin('انتهت الجلسة. سجل الدخول تاني.');
+        clearSession(); showLogin('انتهت الجلسة. سجل الدخول تاني.');
         throw new Error('HTTP 401');
       }
       if (!res.ok) {
@@ -567,52 +574,61 @@
       return text ? JSON.parse(text) : null;
     }
 
+    function rowToItem(r) {
+      return {
+        id: r.id,
+        itemName: r.item_name || '',
+        customerName: r.customer_name || '',
+        customerPhone: r.customer_phone || '',
+        customerAddress: r.customer_address || '',
+        doctorName: r.doctor_name || '',
+        status: r.status || STATUS_OPTIONS[0],
+        notes: r.notes || '',
+        createdAt: r.created_at || new Date().toISOString(),
+        updatedAt: r.updated_at || r.created_at || new Date().toISOString(),
+      };
+    }
+
+    function itemToRow(i) {
+      return {
+        id: i.id, item_name: i.itemName, customer_name: i.customerName,
+        customer_phone: i.customerPhone, customer_address: i.customerAddress,
+        doctor_name: i.doctorName, status: i.status, notes: i.notes, created_at: i.createdAt,
+      };
+    }
+
     async function fetchAll() {
       const rows = await apiRequest(TABLE_URL + '?select=*&order=created_at.desc', { method: 'GET' });
       return (rows || []).map(rowToItem);
     }
-
-    async function insertRows(items) {
-      const body = JSON.stringify(items.map(itemToRow));
+    async function insertRow(item) {
       return await apiRequest(TABLE_URL, {
-        method: 'POST',
-        headers: { 'Prefer': 'return=minimal' },
-        body: body,
+        method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify(itemToRow(item)),
       });
     }
-
-    async function insertRow(item) {
-      return await insertRows([item]);
-    }
-
     async function patchRow(id, patch) {
       const body = JSON.stringify(Object.assign({ updated_at: new Date().toISOString() }, patch));
       return await apiRequest(TABLE_URL + '?id=eq.' + encodeURIComponent(id), {
-        method: 'PATCH',
-        headers: { 'Prefer': 'return=minimal' },
-        body: body,
+        method: 'PATCH', headers: { 'Prefer': 'return=minimal' }, body: body,
       });
     }
-
     async function deleteRow(id) {
       return await apiRequest(TABLE_URL + '?id=eq.' + encodeURIComponent(id), {
-        method: 'DELETE',
-        headers: { 'Prefer': 'return=minimal' },
+        method: 'DELETE', headers: { 'Prefer': 'return=minimal' },
       });
     }
 
     // ---------- state ----------
     function signature(list) {
-      return list.map(function (i) {
-        return [i.id, i.status, i.notes, i.itemName, i.customerName, i.customerPhone, i.customerAddress, i.doctorName, i.createdAt].join('~');
-      }).join('|');
+      return list.map(i => [i.id, i.status, i.notes, i.itemName, i.customerName, i.customerPhone,
+        i.customerAddress, i.doctorName, i.createdAt, i.updatedAt].join('~')).join('|');
     }
 
     function userIsTyping() {
       const el = document.activeElement;
       if (!el) return false;
-      const container = document.getElementById('appointments-container');
-      return container && container.contains(el) && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT');
+      const c = document.getElementById('appointments-container');
+      return c && c.contains(el) && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT');
     }
 
     function applyList(list, forceRender) {
@@ -620,10 +636,7 @@
       const changed = sig !== lastSignature;
       appointments = list;
       updateCounts(list);
-      if (forceRender || (changed && !userIsTyping())) {
-        lastSignature = sig;
-        renderList();
-      }
+      if (forceRender || (changed && !userIsTyping())) { lastSignature = sig; renderList(); }
     }
 
     async function refresh(showError) {
@@ -639,39 +652,24 @@
       }
     }
 
-    // ---------- legacy localStorage migration (one time) ----------
     async function migrateLegacy() {
       let legacy = [];
-      try {
-        const raw = localStorage.getItem(LEGACY_KEY);
-        legacy = raw ? JSON.parse(raw) : [];
-      } catch (e) { legacy = []; }
-      if (!Array.isArray(legacy) || legacy.length === 0) return;
+      try { const raw = localStorage.getItem(LEGACY_KEY); legacy = raw ? JSON.parse(raw) : []; } catch (e) { legacy = []; }
+      if (!Array.isArray(legacy) || !legacy.length) return;
       const existing = {};
-      appointments.forEach(function (a) { existing[a.id] = true; });
-      const rows = legacy.filter(function (i) {
-        return i && i.id && !existing[String(i.id)];
-      }).map(function (i) {
-        return {
-          id: String(i.id),
-          itemName: i.itemName || '',
-          customerName: i.customerName || '',
-          customerPhone: i.customerPhone || '',
-          customerAddress: i.customerAddress || '',
-          doctorName: i.doctorName || '',
-          status: i.status || STATUS_OPTIONS[0],
-          notes: i.notes || '',
-          createdAt: i.createdAt || new Date().toISOString(),
-        };
-      });
+      appointments.forEach(a => { existing[a.id] = true; });
+      const rows = legacy.filter(i => i && i.id && !existing[String(i.id)]).map(i => ({
+        id: String(i.id), itemName: i.itemName || '', customerName: i.customerName || '',
+        customerPhone: i.customerPhone || '', customerAddress: i.customerAddress || '',
+        doctorName: i.doctorName || '', status: i.status || STATUS_OPTIONS[0],
+        notes: i.notes || '', createdAt: i.createdAt || new Date().toISOString(),
+      }));
       if (!rows.length) { localStorage.removeItem(LEGACY_KEY); return; }
       try {
-        await insertRows(rows);
+        for (const r of rows) await insertRow(r);
         localStorage.removeItem(LEGACY_KEY);
         showToast('تم رفع ' + rows.length + ' موعد قديم من المتصفح للسحابة');
-      } catch (e) {
-        // keep the local copy so nothing is lost; try again on next load
-      }
+      } catch (e) {}
     }
 
     // ---------- UI ----------
@@ -680,41 +678,43 @@
       const pageList = document.getElementById('page-list');
       const tabAdd = document.getElementById('tab-add');
       const tabList = document.getElementById('tab-list');
-
+      const on = 'flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-pharma-800 shadow-sm';
+      const off = 'flex-1 sm:flex-initial px-4 py-2 rounded-xl text-sm font-bold transition text-emerald-100 hover:bg-white/10';
       if (tab === 'add') {
-        pageAdd.classList.remove('hidden');
-        pageList.classList.add('hidden');
-        tabAdd.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-pharma-800 shadow-sm';
-        tabList.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-bold transition text-emerald-100 hover:bg-white/10';
+        pageAdd.classList.remove('hidden'); pageList.classList.add('hidden');
+        tabAdd.className = on; tabList.className = off;
+        document.getElementById('itemName').focus();
       } else {
-        pageAdd.classList.add('hidden');
-        pageList.classList.remove('hidden');
-        tabList.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-pharma-800 shadow-sm';
-        tabAdd.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-bold transition text-emerald-100 hover:bg-white/10';
+        pageAdd.classList.add('hidden'); pageList.classList.remove('hidden');
+        tabList.className = on; tabAdd.className = off;
         renderList();
       }
     }
 
     function formatDateTime(iso) {
-      const d = new Date(iso);
-      return d.toLocaleDateString('ar-EG', {
-        year: 'numeric', month: 'short', day: 'numeric',
-        hour: '2-digit', minute: '2-digit'
-      });
+      try {
+        return new Date(iso).toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      } catch (e) { return ''; }
     }
 
     function formatWhatsAppPhone(phone) {
-      let cleaned = (phone || '').replace(/\D/g, '');
-      if (cleaned.startsWith('0')) cleaned = '2' + cleaned;
-      return cleaned;
+      let c = (phone || '').replace(/\D/g, '');
+      if (c.startsWith('0')) c = '2' + c;
+      return c;
     }
 
     function updateCounts(list) {
+      const now = Date.now();
+      const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+      const today = list.filter(i => new Date(i.createdAt).getTime() >= dayStart.getTime()).length;
+      const overdue = list.filter(i => i.status === 'جديد / لم يُطلب' && (now - new Date(i.createdAt).getTime()) > 24 * 3600 * 1000).length;
       document.getElementById('nav-count').textContent = list.length;
       document.getElementById('stat-total').textContent = list.length;
       document.getElementById('stat-pending').textContent = list.filter(i => i.status === 'جديد / لم يُطلب').length;
       document.getElementById('stat-ordered').textContent = list.filter(i => i.status === 'تم الطلب').length;
       document.getElementById('stat-done').textContent = list.filter(i => i.status === 'وصل الصنف' || i.status === 'تم التسليم').length;
+      document.getElementById('stat-today').textContent = today;
+      document.getElementById('stat-overdue').textContent = overdue;
     }
 
     // ---------- create ----------
@@ -722,36 +722,25 @@
       e.preventDefault();
       const itemName = cleanText(document.getElementById('itemName').value);
       const customerName = cleanText(document.getElementById('customerName').value);
-      const customerPhoneRaw = document.getElementById('customerPhone').value;
+      const phoneRaw = document.getElementById('customerPhone').value;
       const customerAddress = cleanText(document.getElementById('customerAddress').value);
       const doctorName = cleanText(document.getElementById('doctorName').value);
       const initialNote = cleanText(document.getElementById('initialNote').value);
 
-      if (!itemName || !customerName || !doctorName || !customerPhoneRaw.trim()) {
-        showToast('لازم تكتب الصنف واسم العميل والرقم واسم الدكتور', true);
-        return;
+      if (!itemName || !customerName || !doctorName || !phoneRaw.trim()) {
+        showToast('لازم الصنف واسم العميل والرقم واسم الدكتور', true); return;
       }
-      if (!isValidEgyptPhone(customerPhoneRaw)) {
-        showToast('رقم التليفون مش صح — اكتبه 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015', true);
-        document.getElementById('customerPhone').focus();
-        return;
+      if (!isValidEgyptPhone(phoneRaw)) {
+        showToast('رقم التليفون مش صح — 11 رقم ويبدأ بـ 010/011/012/015', true);
+        document.getElementById('customerPhone').focus(); return;
       }
       if (submitting) return;
       submitting = true;
-      const customerPhone = normalizePhone(customerPhoneRaw);
-
       const entry = {
-        id: newId(),
-        itemName: itemName,
-        customerName: customerName,
-        customerPhone: customerPhone,
-        customerAddress: customerAddress,
-        doctorName: doctorName,
-        status: STATUS_OPTIONS[0],
-        notes: initialNote,
+        id: newId(), itemName, customerName, customerPhone: normalizePhone(phoneRaw),
+        customerAddress, doctorName, status: STATUS_OPTIONS[0], notes: initialNote,
         createdAt: new Date().toISOString(),
       };
-
       const btn = this.querySelector('button[type="submit"]');
       if (btn) btn.disabled = true;
       setSyncState('busy', 'بيحفظ...');
@@ -776,6 +765,7 @@
       if (!item || item.status === newStatus) return;
       const previous = item.status;
       item.status = newStatus;
+      item.updatedAt = new Date().toISOString();
       renderList();
       setSyncState('busy', 'بيحفظ...');
       try {
@@ -791,11 +781,10 @@
       }
     }
 
-    // ---------- notes (auto-save with debounce + manual button) ----------
+    // ---------- notes ----------
     async function persistNote(id, text) {
       const item = appointments.find(i => i.id === id);
-      if (!item) return;
-      if ((item.notes || '') === (text || '')) return;
+      if (!item || (item.notes || '') === (text || '')) return;
       const previous = item.notes;
       item.notes = text;
       setSyncState('busy', 'بيحفظ...');
@@ -809,31 +798,70 @@
         showToast('حفظ الملاحظة فشل — جرّب تاني', true);
       }
     }
-
     function saveNote(id) {
-      const textarea = document.getElementById('note-' + id);
-      if (!textarea) return;
+      const t = document.getElementById('note-' + id);
+      if (!t) return;
       if (noteTimers[id]) { clearTimeout(noteTimers[id]); delete noteTimers[id]; }
-      persistNote(id, textarea.value.trim());
+      persistNote(id, t.value.trim());
     }
-
     function onNoteInput(id) {
-      const textarea = document.getElementById('note-' + id);
-      if (!textarea) return;
+      const t = document.getElementById('note-' + id);
+      if (!t) return;
       if (noteTimers[id]) clearTimeout(noteTimers[id]);
-      noteTimers[id] = setTimeout(function () {
-        delete noteTimers[id];
-        persistNote(id, textarea.value.trim());
-      }, 900);
+      noteTimers[id] = setTimeout(() => { delete noteTimers[id]; persistNote(id, t.value.trim()); }, 900);
     }
-
     function appendQuickNote(id, text) {
-      const textarea = document.getElementById('note-' + id);
-      if (!textarea) return;
-      const current = textarea.value.trim();
-      textarea.value = current ? current + ' | ' + text : text;
+      const t = document.getElementById('note-' + id);
+      if (!t) return;
+      const cur = t.value.trim();
+      t.value = cur ? cur + ' | ' + text : text;
       saveNote(id);
     }
+
+    // ---------- edit ----------
+    function openEdit(id) {
+      const item = appointments.find(i => i.id === id);
+      if (!item) return;
+      document.getElementById('editId').value = id;
+      document.getElementById('editItem').value = item.itemName;
+      document.getElementById('editCustomer').value = item.customerName;
+      document.getElementById('editPhone').value = item.customerPhone;
+      document.getElementById('editAddress').value = item.customerAddress;
+      document.getElementById('editDoctor').value = item.doctorName;
+      document.getElementById('edit-error').classList.add('hidden');
+      document.getElementById('edit-modal').classList.remove('hidden');
+      document.getElementById('editItem').focus();
+    }
+    function closeEdit() { document.getElementById('edit-modal').classList.add('hidden'); }
+
+    document.getElementById('edit-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const id = document.getElementById('editId').value;
+      const itemName = cleanText(document.getElementById('editItem').value);
+      const customerName = cleanText(document.getElementById('editCustomer').value);
+      const phoneRaw = document.getElementById('editPhone').value;
+      const customerAddress = cleanText(document.getElementById('editAddress').value);
+      const doctorName = cleanText(document.getElementById('editDoctor').value);
+      const err = document.getElementById('edit-error');
+      if (!itemName || !customerName || !doctorName) { err.textContent = 'كل الحقول المطلوبة لازم تتكتب'; err.classList.remove('hidden'); return; }
+      if (!isValidEgyptPhone(phoneRaw)) { err.textContent = 'رقم التليفون مش صح (11 رقم يبدأ بـ 010/011/012/015)'; err.classList.remove('hidden'); return; }
+      err.classList.add('hidden');
+      setSyncState('busy', 'بيحفظ...');
+      try {
+        await patchRow(id, {
+          item_name: itemName, customer_name: customerName, customer_phone: normalizePhone(phoneRaw),
+          customer_address: customerAddress, doctor_name: doctorName,
+        });
+        closeEdit();
+        await refresh(false);
+        setSyncState('ok', 'متزامن ✓');
+        showToast('تم حفظ التعديل');
+      } catch (ex) {
+        err.textContent = 'الحفظ فشل — جرّب تاني';
+        err.classList.remove('hidden');
+        setSyncState('err', 'مش متصل ⚠');
+      }
+    });
 
     // ---------- delete ----------
     async function deleteEntry(id) {
@@ -855,128 +883,138 @@
       }
     }
 
+    // ---------- export ----------
+    function currentFiltered() {
+      const q = norm(document.getElementById('searchInput').value);
+      const status = document.getElementById('statusFilter').value;
+      const period = document.getElementById('periodFilter').value;
+      const sort = document.getElementById('sortBy').value;
+      const now = Date.now();
+      const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+
+      let out = appointments.filter(item => {
+        if (status !== 'all' && item.status !== status) return false;
+        if (period === 'today' && new Date(item.createdAt).getTime() < dayStart.getTime()) return false;
+        if (period === '7' && (now - new Date(item.createdAt).getTime()) > 7 * 24 * 3600 * 1000) return false;
+        if (!q) return true;
+        const hay = norm([item.itemName, item.customerName, item.customerPhone, item.customerAddress, item.doctorName, item.notes, item.status].join(' '));
+        return hay.indexOf(q) !== -1;
+      });
+
+      if (sort === 'oldest') out = out.slice().sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+      else if (sort === 'name') out = out.slice().sort((a, b) => a.itemName.localeCompare(b.itemName, 'ar'));
+      else out = out.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      return out;
+    }
+
+    function exportCsv() {
+      const rows = currentFiltered();
+      const head = ['الصنف', 'العميل', 'التليفون', 'العنوان', 'الدكتور', 'الحالة', 'الملاحظات', 'تاريخ التسجيل'];
+      const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const lines = [head.map(esc).join(',')];
+      rows.forEach(i => lines.push([i.itemName, i.customerName, i.customerPhone, i.customerAddress, i.doctorName, i.status, i.notes, formatDateTime(i.createdAt)].map(esc).join(',')));
+      const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'مواعيد-صيدلية-فاطمة-' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      showToast('تم تصدير ' + rows.length + ' موعد');
+    }
+
     // ---------- render ----------
     function renderList() {
-      const list = appointments;
-      updateCounts(list);
-
-      const query = document.getElementById('searchInput').value.trim().toLowerCase();
-      const filter = document.getElementById('statusFilter').value;
-
-      const filtered = list.filter(item => {
-        const matchesStatus = filter === 'all' || item.status === filter;
-        const haystack = [
-          item.itemName, item.customerName, item.customerPhone,
-          item.customerAddress, item.doctorName, item.notes
-        ].join(' ').toLowerCase();
-        const matchesQuery = !query || haystack.includes(query);
-        return matchesStatus && matchesQuery;
-      });
+      const list = currentFiltered();
+      updateCounts(appointments);
 
       const container = document.getElementById('appointments-container');
       const emptyState = document.getElementById('empty-state');
 
-      if (filtered.length === 0) {
+      if (!list.length) {
         container.innerHTML = '';
         emptyState.classList.remove('hidden');
         return;
       }
-
       emptyState.classList.add('hidden');
 
-      container.innerHTML = filtered.map(item => {
-        const badgeClass = STATUS_STYLES[item.status] || 'bg-slate-100 text-slate-700 border-slate-200';
+      container.innerHTML = list.map(item => {
+        const badge = STATUS_STYLES[item.status] || 'bg-slate-100 text-slate-700 border-slate-200';
         const waPhone = formatWhatsAppPhone(item.customerPhone);
         const waMsg = encodeURIComponent(`أهلاً بحضرتك يا ${item.customerName}، بنتواصل مع حضرتك من صيدلية فاطمة بخصوص الصنف المطلوب: ${item.itemName}`);
-
-        const statusOptionsHtml = STATUS_OPTIONS.map(st =>
-          `<option value="${st}" ${item.status === st ? 'selected' : ''}>${st}</option>`
-        ).join('');
+        const statusOptionsHtml = STATUS_OPTIONS.map(st => `<option value="${st}" ${item.status === st ? 'selected' : ''}>${st}</option>`).join('');
+        const overdue = item.status === 'جديد / لم يُطلب' && (Date.now() - new Date(item.createdAt).getTime()) > 24 * 3600 * 1000;
 
         return `
-          <article class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <article class="bg-white rounded-3xl border ${overdue ? 'border-rose-200' : 'border-slate-200'} shadow-soft p-5 space-y-4 fade-in">
             <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
               <div>
                 <div class="flex flex-wrap items-center gap-2">
                   <h3 class="text-lg font-extrabold text-pharma-800">${escapeHtml(item.itemName)}</h3>
-                  <span class="text-xs font-bold px-2.5 py-1 rounded-full border ${badgeClass}">${escapeHtml(item.status)}</span>
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-full border ${badge}">${escapeHtml(item.status)}</span>
+                  ${overdue ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">متأخر</span>' : ''}
                 </div>
-                <p class="text-xs text-slate-400 mt-1">تاريخ التسجيل: ${formatDateTime(item.createdAt)} • بواسطة: <strong class="text-slate-600">${escapeHtml(item.doctorName)}</strong></p>
+                <p class="text-[11px] text-slate-400 mt-1">
+                  اتسجل: ${formatDateTime(item.createdAt)} • د. <strong class="text-slate-600">${escapeHtml(item.doctorName)}</strong>
+                  ${item.updatedAt && item.updatedAt !== item.createdAt ? ' • آخر تعديل: ' + formatDateTime(item.updatedAt) : ''}
+                </p>
               </div>
-
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 no-print">
                 <select onchange="updateStatus('${item.id}', this.value)"
-                  class="text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500">
+                  class="text-xs font-bold px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500">
                   ${statusOptionsHtml}
                 </select>
-                <button onclick="deleteEntry('${item.id}')" title="حذف الموعد"
-                  class="px-2.5 py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition cursor-pointer">
-                  🗑️
-                </button>
+                <button onclick="openEdit('${item.id}')" title="تعديل البيانات"
+                  class="px-2.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold transition cursor-pointer">✏️</button>
+                <button onclick="deleteEntry('${item.id}')" title="حذف"
+                  class="px-2.5 py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition cursor-pointer">🗑️</button>
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 rounded-xl p-3 text-sm">
-              <div>
-                <span class="text-xs text-slate-400 block">العميل</span>
-                <span class="font-bold text-slate-800">${escapeHtml(item.customerName)}</span>
-              </div>
-              <div>
-                <span class="text-xs text-slate-400 block">رقم التليفون</span>
-                <span class="font-bold text-slate-800" dir="ltr">${escapeHtml(item.customerPhone)}</span>
-              </div>
-              <div>
-                <span class="text-xs text-slate-400 block">العنوان</span>
-                <span class="font-semibold text-slate-700">${item.customerAddress ? escapeHtml(item.customerAddress) : 'غير محدد'}</span>
-              </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50/80 rounded-2xl p-3.5 text-sm">
+              <div><span class="text-[11px] text-slate-400 block">العميل</span><span class="font-bold text-slate-800">${escapeHtml(item.customerName)}</span></div>
+              <div><span class="text-[11px] text-slate-400 block">التليفون</span><span class="font-bold text-slate-800" dir="ltr">${escapeHtml(item.customerPhone)}</span></div>
+              <div><span class="text-[11px] text-slate-400 block">العنوان</span><span class="font-semibold text-slate-700">${item.customerAddress ? escapeHtml(item.customerAddress) : 'غير محدد'}</span></div>
             </div>
 
-            <!-- Quick Contact Buttons -->
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap gap-2 no-print">
               <a href="tel:${escapeHtml(item.customerPhone)}"
-                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">
-                📞 اتصال
-              </a>
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">📞 اتصال</a>
               <a href="https://wa.me/${waPhone}?text=${waMsg}" target="_blank" rel="noopener"
-                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
-                💬 واتساب
-              </a>
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">💬 واتساب</a>
             </div>
 
-            <!-- Notes Section -->
             <div class="border-t border-slate-100 pt-3 space-y-2">
-              <label class="text-xs font-bold text-slate-600 block">الملاحظات: <span class="font-normal text-slate-400">(بتتحفظ لوحدها)</span></label>
-              <div class="flex flex-wrap gap-1.5">
+              <label class="text-xs font-bold text-slate-600 block">الملاحظات <span class="font-normal text-slate-400">(بتتحفظ لوحدها)</span></label>
+              <div class="flex flex-wrap gap-1.5 no-print">
                 <button type="button" onclick="appendQuickNote('${item.id}', 'اتطلب وجاي من شركة: ')"
-                  class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer">
-                  + اتطلب وجاي من شركة...
-                </button>
+                  class="text-[11px] bg-blue-50 hover:bg-blue-100 text-blue-700 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer">+ اتطلب من شركة</button>
                 <button type="button" onclick="appendQuickNote('${item.id}', 'ما اتطلبش لسه')"
-                  class="text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer">
-                  + ما اتطلبش
-                </button>
+                  class="text-[11px] bg-amber-50 hover:bg-amber-100 text-amber-700 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer">+ ما اتطلبش</button>
                 <button type="button" onclick="appendQuickNote('${item.id}', 'الصنف ناقص')"
-                  class="text-xs bg-red-50 hover:bg-red-100 text-red-700 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer">
-                  + الصنف ناقص
-                </button>
+                  class="text-[11px] bg-red-50 hover:bg-red-100 text-red-700 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer">+ الصنف ناقص</button>
                 <button type="button" onclick="appendQuickNote('${item.id}', 'تم التواصل مع العميل')"
-                  class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer">
-                  + تم التواصل مع العميل
-                </button>
+                  class="text-[11px] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer">+ تم التواصل</button>
               </div>
               <div class="flex gap-2">
-                <textarea id="note-${item.id}" rows="2" oninput="onNoteInput('${item.id}')" placeholder="اكتب ملاحظة عن الصنف أو الشركة..."
-                  class="flex-1 text-sm px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500">${escapeHtml(item.notes)}</textarea>
+                <textarea id="note-${item.id}" rows="2" oninput="onNoteInput('${item.id}')" placeholder="اكتب ملاحظة..."
+                  class="flex-1 text-sm px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500">${escapeHtml(item.notes)}</textarea>
                 <button type="button" onclick="saveNote('${item.id}')"
-                  class="bg-pharma-600 hover:bg-pharma-700 text-white text-xs font-bold px-4 rounded-xl transition cursor-pointer">
-                  حفظ
-                </button>
+                  class="bg-pharma-600 hover:bg-pharma-700 text-white text-xs font-bold px-4 rounded-xl transition cursor-pointer no-print">حفظ</button>
               </div>
             </div>
-          </article>
-        `;
+          </article>`;
       }).join('');
     }
+
+    // ---------- keyboard ----------
+    document.addEventListener('keydown', function (e) {
+      const tag = (document.activeElement && document.activeElement.tagName) || '';
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      if (e.key === 'Escape') { closeEdit(); return; }
+      if (typing) return;
+      if (e.key === '/') { e.preventDefault(); switchTab('list'); document.getElementById('searchInput').focus(); }
+      if (e.key === 'n' || e.key === 'N') { e.preventDefault(); switchTab('add'); }
+    });
 
     // ---------- boot ----------
     let appStarted = false;
@@ -986,23 +1024,13 @@
       appStarted = true;
       setSyncState('busy', 'بيحمّل...');
       const ok = await refresh(true);
-      if (ok) {
-        await migrateLegacy();
-        await refresh(false);
-      }
-      setInterval(function () {
-        if (document.hidden || !session) return;
-        refresh(false);
-      }, REFRESH_MS);
-      document.addEventListener('visibilitychange', function () {
-        if (!document.hidden && session) refresh(false);
-      });
+      if (ok) { await migrateLegacy(); await refresh(false); }
+      setInterval(function () { if (document.hidden || !session) return; refresh(false); }, REFRESH_MS);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden && session) refresh(false); });
     }
 
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker.register('sw.js').catch(function () {});
-      });
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
     }
     updateOnlineBar();
 
@@ -1010,8 +1038,7 @@
       session = loadSession();
       if (!session) { showLogin(); return; }
       showApp();
-      const fresh = await ensureFresh();
-      if (!fresh) { clearSession(); showLogin('انتهت الجلسة. سجل الدخول تاني.'); return; }
+      if (!(await ensureFresh())) { clearSession(); showLogin('انتهت الجلسة. سجل الدخول تاني.'); return; }
       await startApp();
     })();
   </script>
