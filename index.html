@@ -281,6 +281,17 @@
         </div>
       </div>
 
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 no-print">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-soft p-5">
+          <h3 class="text-sm font-extrabold text-pharma-800 mb-3">أكثر الأدوية طلبًا</h3>
+          <div id="top-drugs" class="space-y-2 text-sm text-slate-600">—</div>
+        </div>
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-soft p-5">
+          <h3 class="text-sm font-extrabold text-pharma-800 mb-3">ملخص الأسبوع</h3>
+          <div id="week-summary" class="space-y-2 text-sm text-slate-600">—</div>
+        </div>
+      </div>
+
       <div id="appointments-container" class="space-y-4"></div>
 
       <div id="empty-state" class="hidden bg-white rounded-3xl border border-dashed border-slate-300 p-8 text-center shadow-soft">
@@ -301,6 +312,20 @@
     <p class="mt-2 text-[10px] tracking-[0.2em] text-slate-400 uppercase">CREATED BY MOHAMED EMAD</p>
     <p class="mt-1 text-[9px] text-slate-300">صورة الأدوية: Wikimedia Commons — CC BY-SA 4.0</p>
   </footer>
+
+  <!-- ================= PATIENT HISTORY MODAL ================= -->
+  <div id="history-modal" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center px-4 no-print">
+    <div class="bg-white rounded-3xl shadow-xl w-full max-w-xl max-h-[85vh] flex flex-col fade-in">
+      <div class="flex items-center justify-between p-5 border-b border-slate-100">
+        <div>
+          <h3 id="history-title" class="text-lg font-extrabold text-pharma-900">سجل العميل</h3>
+          <p id="history-sub" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button onclick="closeHistory()" class="text-slate-400 hover:text-slate-700 text-xl leading-none cursor-pointer">✕</button>
+      </div>
+      <div id="history-body" class="p-5 overflow-y-auto space-y-3"></div>
+    </div>
+  </div>
 
   <!-- ================= EDIT MODAL ================= -->
   <div id="edit-modal" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center px-4 no-print">
@@ -992,6 +1017,7 @@
     function renderList() {
       const list = currentFiltered();
       updateCounts(appointments);
+      renderStats();
 
       const container = document.getElementById('appointments-container');
       const emptyState = document.getElementById('empty-state');
@@ -1037,7 +1063,10 @@
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50/80 rounded-2xl p-3.5 text-sm">
-              <div><span class="text-[11px] text-slate-400 block">العميل</span><span class="font-bold text-slate-800">${escapeHtml(item.customerName)}</span></div>
+              <div><span class="text-[11px] text-slate-400 block">العميل</span>
+                <button type="button" onclick="openHistory('${item.id}')" title="سجل العميل"
+                  class="font-bold text-pharma-700 hover:text-pharma-900 underline decoration-dotted underline-offset-4 cursor-pointer">${escapeHtml(item.customerName)}</button>
+              </div>
               <div><span class="text-[11px] text-slate-400 block">التليفون</span><span class="font-bold text-slate-800" dir="ltr">${escapeHtml(item.customerPhone)}</span></div>
               <div><span class="text-[11px] text-slate-400 block">العنوان</span><span class="font-semibold text-slate-700">${item.customerAddress ? escapeHtml(item.customerAddress) : 'غير محدد'}</span></div>
             </div>
@@ -1047,6 +1076,8 @@
                 class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">📞 اتصال</a>
               <a href="https://wa.me/${waPhone}?text=${waMsg}" target="_blank" rel="noopener"
                 class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">💬 واتساب</a>
+              <button type="button" onclick="sendArrived('${item.id}')"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition cursor-pointer">📦 الدوا وصل — بلّغ العميل</button>
             </div>
 
             <div class="border-t border-slate-100 pt-3 space-y-2">
@@ -1072,11 +1103,83 @@
       }).join('');
     }
 
+    // ---------- patient history ----------
+    function openHistory(id) {
+      const item = appointments.find(function (i) { return i.id === id; });
+      if (!item) return;
+      const phone = (item.customerPhone || '').replace(/\D/g, '');
+      const name = norm(item.customerName);
+      const rows = appointments
+        .filter(function (i) {
+          const p = (i.customerPhone || '').replace(/\D/g, '');
+          return (phone && p === phone) || (name && norm(i.customerName) === name);
+        })
+        .sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
+
+      document.getElementById('history-title').textContent = item.customerName;
+      document.getElementById('history-sub').textContent = (item.customerPhone || '') + ' • ' + rows.length + ' موعد';
+      const body = document.getElementById('history-body');
+      if (!rows.length) {
+        body.innerHTML = '<p class="text-sm text-slate-500">مفيش مواعيد تانية.</p>';
+      } else {
+        body.innerHTML = rows.map(function (r) {
+          const badge = STATUS_STYLES[r.status] || 'bg-slate-100 text-slate-700 border-slate-200';
+          return '<div class="border border-slate-200 rounded-2xl p-3.5">'
+            + '<div class="flex items-center justify-between gap-2 flex-wrap">'
+            + '<span class="font-extrabold text-pharma-800 text-sm">' + escapeHtml(r.itemName) + '</span>'
+            + '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ' + badge + '">' + escapeHtml(r.status) + '</span>'
+            + '</div>'
+            + '<p class="text-[11px] text-slate-400 mt-1">' + formatDateTime(r.createdAt) + ' • د. ' + escapeHtml(r.doctorName) + '</p>'
+            + (r.notes ? '<p class="text-xs text-slate-600 mt-1.5">' + escapeHtml(r.notes) + '</p>' : '')
+            + '</div>';
+        }).join('');
+      }
+      document.getElementById('history-modal').classList.remove('hidden');
+    }
+    function closeHistory() { document.getElementById('history-modal').classList.add('hidden'); }
+
+    // ---------- "medicine arrived" WhatsApp ----------
+    function sendArrived(id) {
+      const item = appointments.find(function (i) { return i.id === id; });
+      if (!item) return;
+      const phone = formatWhatsAppPhone(item.customerPhone);
+      const msg = 'أهلاً بحضرتك يا ' + item.customerName + '، الدوا اللي طلبته (' + item.itemName + ') وصل، تقدر تستلمه من صيدلية فاطمة مصطفى.';
+      window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    }
+
+    // ---------- stats ----------
+    function renderStats() {
+      const counts = {};
+      appointments.forEach(function (i) {
+        const k = i.itemName.trim();
+        if (!k) return;
+        counts[k] = (counts[k] || 0) + 1;
+      });
+      const top = Object.keys(counts).map(function (k) { return [k, counts[k]]; })
+        .sort(function (a, b) { return b[1] - a[1]; }).slice(0, 5);
+      const topEl = document.getElementById('top-drugs');
+      topEl.innerHTML = top.length
+        ? top.map(function (t) {
+            return '<div class="flex items-center justify-between gap-2"><span class="truncate">' + escapeHtml(t[0]) + '</span>'
+              + '<span class="text-xs font-bold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full">' + t[1] + '</span></div>';
+          }).join('')
+        : '<p class="text-slate-400">لسه مفيش بيانات.</p>';
+
+      const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+      const week = appointments.filter(function (i) { return new Date(i.createdAt).getTime() >= weekAgo; });
+      const done = week.filter(function (i) { return i.status === 'وصل الصنف' || i.status === 'تم التسليم'; }).length;
+      const pending = week.filter(function (i) { return i.status === 'جديد / لم يُطلب'; }).length;
+      document.getElementById('week-summary').innerHTML =
+        '<div class="flex items-center justify-between"><span>مواعيد آخر ٧ أيام</span><span class="font-extrabold text-slate-800">' + week.length + '</span></div>'
+        + '<div class="flex items-center justify-between"><span>اتسلمت</span><span class="font-extrabold text-emerald-600">' + done + '</span></div>'
+        + '<div class="flex items-center justify-between"><span>لسه جديدة</span><span class="font-extrabold text-amber-600">' + pending + '</span></div>';
+    }
+
     // ---------- keyboard ----------
     document.addEventListener('keydown', function (e) {
       const tag = (document.activeElement && document.activeElement.tagName) || '';
       const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-      if (e.key === 'Escape') { closeEdit(); return; }
+      if (e.key === 'Escape') { closeEdit(); closeHistory(); return; }
       if (typing) return;
       if (e.key === '/') { e.preventDefault(); switchTab('list'); document.getElementById('searchInput').focus(); }
       if (e.key === 'n' || e.key === 'N') { e.preventDefault(); switchTab('add'); }
