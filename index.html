@@ -48,6 +48,9 @@
         <div>
           <h1 class="text-xl font-extrabold leading-tight">مواعيد صيدلية فاطمة</h1>
           <p class="text-xs text-emerald-100">تسجيل ومتابعة طلبات ومواعيد الأدوية</p>
+          <div class="flex items-center gap-2 mt-1">
+            <span id="sync-state" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">جاري التحميل...</span>
+          </div>
         </div>
       </div>
 
@@ -205,11 +208,23 @@
   </main>
 
   <footer class="text-center text-xs text-slate-400 py-4">
-    مواعيد صيدلية فاطمة • يتم حفظ البيانات محلياً على هذا المتصفح
+    مواعيد صيدلية فاطمة • البيانات محفوظة على السحابة ومتزامنة بين كل الأجهزة
   </footer>
 
   <script>
-    const STORAGE_KEY = 'fatima_pharmacy_appointments_v1';
+    // ============================================================
+    //  Supabase backend (REST) — replaces the old localStorage store
+    // ============================================================
+    const SUPABASE_URL = 'https://qjlzrkknhqpaxljlyteh.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_sPqu4AFrwBa0iILguNKoCA_cqgnRdkF';
+    const TABLE_URL = SUPABASE_URL + '/rest/v1/appointments';
+    const BASE_HEADERS = {
+      'apikey': SUPABASE_ANON_KEY,
+      'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+      'Content-Type': 'application/json',
+    };
+    const REFRESH_MS = 12000;            // sync poll between devices
+    const LEGACY_KEY = 'fatima_pharmacy_appointments_v1';
 
     const STATUS_STYLES = {
       'جديد / لم يُطلب': 'bg-amber-100 text-amber-800 border-amber-200',
@@ -218,30 +233,195 @@
       'وصل الصنف': 'bg-emerald-100 text-emerald-800 border-emerald-200',
       'تم التسليم': 'bg-slate-200 text-slate-700 border-slate-300',
     };
-
     const STATUS_OPTIONS = Object.keys(STATUS_STYLES);
 
-    function loadAppointments() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? JSON.parse(raw) : [];
-      } catch {
-        return [];
-      }
+    let appointments = [];       // in-memory cache of what is on the server
+    let lastSignature = '';      // used to avoid pointless re-renders
+    const noteTimers = {};       // debounce timers for note auto-save
+
+    // ---------- small helpers ----------
+    function setSyncState(kind, text) {
+      const el = document.getElementById('sync-state');
+      if (!el) return;
+      const cls = kind === 'ok'
+        ? 'bg-emerald-100 text-emerald-800'
+        : kind === 'busy'
+          ? 'bg-amber-100 text-amber-800'
+          : 'bg-red-100 text-red-800';
+      el.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full ' + cls;
+      el.textContent = text;
     }
 
-    function saveAppointments(list) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-      updateCounts(list);
-    }
-
-    function showToast(msg) {
+    function showToast(msg, isError) {
       const toast = document.getElementById('toast');
       document.getElementById('toast-msg').textContent = msg;
       toast.classList.remove('hidden');
-      setTimeout(() => toast.classList.add('hidden'), 2600);
+      if (isError) toast.classList.add('bg-red-600');
+      else toast.classList.remove('bg-red-600');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toast.classList.add('hidden'), 3000);
     }
 
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text || '';
+      return div.innerHTML;
+    }
+
+    function newId() {
+      return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    }
+
+    // ---------- mapping between DB rows and app objects ----------
+    function rowToItem(r) {
+      return {
+        id: r.id,
+        itemName: r.item_name || '',
+        customerName: r.customer_name || '',
+        customerPhone: r.customer_phone || '',
+        customerAddress: r.customer_address || '',
+        doctorName: r.doctor_name || '',
+        status: r.status || STATUS_OPTIONS[0],
+        notes: r.notes || '',
+        createdAt: r.created_at || new Date().toISOString(),
+      };
+    }
+
+    function itemToRow(i) {
+      return {
+        id: i.id,
+        item_name: i.itemName,
+        customer_name: i.customerName,
+        customer_phone: i.customerPhone,
+        customer_address: i.customerAddress,
+        doctor_name: i.doctorName,
+        status: i.status,
+        notes: i.notes,
+        created_at: i.createdAt,
+      };
+    }
+
+    // ---------- REST calls ----------
+    async function apiRequest(url, options) {
+      const opts = Object.assign({ method: 'GET', cache: 'no-store' }, options || {});
+      opts.headers = Object.assign({}, BASE_HEADERS, (options && options.headers) || {});
+      const res = await fetch(url, opts);
+      if (!res.ok) {
+        let detail = '';
+        try { detail = await res.text(); } catch (e) {}
+        throw new Error('HTTP ' + res.status + ' ' + detail.slice(0, 200));
+      }
+      if (res.status === 204) return null;
+      const text = await res.text();
+      return text ? JSON.parse(text) : null;
+    }
+
+    async function fetchAll() {
+      const rows = await apiRequest(TABLE_URL + '?select=*&order=created_at.desc', { method: 'GET' });
+      return (rows || []).map(rowToItem);
+    }
+
+    async function insertRows(items) {
+      const body = JSON.stringify(items.map(itemToRow));
+      return await apiRequest(TABLE_URL, {
+        method: 'POST',
+        headers: { 'Prefer': 'return=minimal' },
+        body: body,
+      });
+    }
+
+    async function insertRow(item) {
+      return await insertRows([item]);
+    }
+
+    async function patchRow(id, patch) {
+      const body = JSON.stringify(Object.assign({ updated_at: new Date().toISOString() }, patch));
+      return await apiRequest(TABLE_URL + '?id=eq.' + encodeURIComponent(id), {
+        method: 'PATCH',
+        headers: { 'Prefer': 'return=minimal' },
+        body: body,
+      });
+    }
+
+    async function deleteRow(id) {
+      return await apiRequest(TABLE_URL + '?id=eq.' + encodeURIComponent(id), {
+        method: 'DELETE',
+        headers: { 'Prefer': 'return=minimal' },
+      });
+    }
+
+    // ---------- state ----------
+    function signature(list) {
+      return list.map(function (i) {
+        return [i.id, i.status, i.notes, i.itemName, i.customerName, i.customerPhone, i.customerAddress, i.doctorName, i.createdAt].join('~');
+      }).join('|');
+    }
+
+    function userIsTyping() {
+      const el = document.activeElement;
+      if (!el) return false;
+      const container = document.getElementById('appointments-container');
+      return container && container.contains(el) && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT');
+    }
+
+    function applyList(list, forceRender) {
+      const sig = signature(list);
+      const changed = sig !== lastSignature;
+      appointments = list;
+      lastSignature = sig;
+      updateCounts(list);
+      if (forceRender || (changed && !userIsTyping())) renderList();
+    }
+
+    async function refresh(showError) {
+      try {
+        const list = await fetchAll();
+        applyList(list, false);
+        setSyncState('ok', 'متزامن ✓');
+        return true;
+      } catch (err) {
+        setSyncState('err', 'مش متصل ⚠');
+        if (showError) showToast('مش قادر أوصل للسيرفر — جرّب ريفريش', true);
+        return false;
+      }
+    }
+
+    // ---------- legacy localStorage migration (one time) ----------
+    async function migrateLegacy() {
+      let legacy = [];
+      try {
+        const raw = localStorage.getItem(LEGACY_KEY);
+        legacy = raw ? JSON.parse(raw) : [];
+      } catch (e) { legacy = []; }
+      if (!Array.isArray(legacy) || legacy.length === 0) return;
+      const existing = {};
+      appointments.forEach(function (a) { existing[a.id] = true; });
+      const rows = legacy.filter(function (i) {
+        return i && i.id && !existing[String(i.id)];
+      }).map(function (i) {
+        return {
+          id: String(i.id),
+          itemName: i.itemName || '',
+          customerName: i.customerName || '',
+          customerPhone: i.customerPhone || '',
+          customerAddress: i.customerAddress || '',
+          doctorName: i.doctorName || '',
+          status: i.status || STATUS_OPTIONS[0],
+          notes: i.notes || '',
+          createdAt: i.createdAt || new Date().toISOString(),
+        };
+      });
+      if (!rows.length) { localStorage.removeItem(LEGACY_KEY); return; }
+      try {
+        await insertRows(rows);
+        localStorage.removeItem(LEGACY_KEY);
+        showToast('تم رفع ' + rows.length + ' موعد قديم من المتصفح للسحابة');
+      } catch (e) {
+        // keep the local copy so nothing is lost; try again on next load
+      }
+    }
+
+    // ---------- UI ----------
     function switchTab(tab) {
       const pageAdd = document.getElementById('page-add');
       const pageList = document.getElementById('page-list');
@@ -271,10 +451,8 @@
     }
 
     function formatWhatsAppPhone(phone) {
-      let cleaned = phone.replace(/\D/g, '');
-      if (cleaned.startsWith('0')) {
-        cleaned = '2' + cleaned;
-      }
+      let cleaned = (phone || '').replace(/\D/g, '');
+      if (cleaned.startsWith('0')) cleaned = '2' + cleaned;
       return cleaned;
     }
 
@@ -286,13 +464,8 @@
       document.getElementById('stat-done').textContent = list.filter(i => i.status === 'وصل الصنف' || i.status === 'تم التسليم').length;
     }
 
-    function escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text || '';
-      return div.innerHTML;
-    }
-
-    document.getElementById('appointment-form').addEventListener('submit', function(e) {
+    // ---------- create ----------
+    document.getElementById('appointment-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       const itemName = document.getElementById('itemName').value.trim();
       const customerName = document.getElementById('customerName').value.trim();
@@ -303,46 +476,90 @@
 
       if (!itemName || !customerName || !customerPhone || !doctorName) return;
 
-      const list = loadAppointments();
-      const newEntry = {
-        id: Date.now().toString(),
-        itemName,
-        customerName,
-        customerPhone,
-        customerAddress,
-        doctorName,
-        status: 'جديد / لم يُطلب',
+      const entry = {
+        id: newId(),
+        itemName: itemName,
+        customerName: customerName,
+        customerPhone: customerPhone,
+        customerAddress: customerAddress,
+        doctorName: doctorName,
+        status: STATUS_OPTIONS[0],
         notes: initialNote,
-        createdAt: new Date().toISOString()
+        createdAt: new Date().toISOString(),
       };
 
-      list.unshift(newEntry);
-      saveAppointments(list);
-      this.reset();
-      showToast('تم حفظ الموعد بنجاح!');
+      const btn = this.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      setSyncState('busy', 'بيحفظ...');
+      try {
+        await insertRow(entry);
+        this.reset();
+        await refresh(false);
+        setSyncState('ok', 'متزامن ✓');
+        showToast('تم حفظ الموعد على السحابة!');
+      } catch (err) {
+        setSyncState('err', 'مش متصل ⚠');
+        showToast('الحفظ فشل — راجع النت وحاول تاني', true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     });
 
-    function updateStatus(id, newStatus) {
-      const list = loadAppointments();
-      const item = list.find(i => i.id === id);
-      if (item) {
-        item.status = newStatus;
-        saveAppointments(list);
-        renderList();
+    // ---------- update status ----------
+    async function updateStatus(id, newStatus) {
+      const item = appointments.find(i => i.id === id);
+      if (!item || item.status === newStatus) return;
+      const previous = item.status;
+      item.status = newStatus;
+      renderList();
+      setSyncState('busy', 'بيحفظ...');
+      try {
+        await patchRow(id, { status: newStatus });
+        await refresh(false);
+        setSyncState('ok', 'متزامن ✓');
         showToast('تم تحديث الحالة');
+      } catch (err) {
+        item.status = previous;
+        setSyncState('err', 'مش متصل ⚠');
+        renderList();
+        showToast('تحديث الحالة فشل — جرّب تاني', true);
+      }
+    }
+
+    // ---------- notes (auto-save with debounce + manual button) ----------
+    async function persistNote(id, text) {
+      const item = appointments.find(i => i.id === id);
+      if (!item) return;
+      if ((item.notes || '') === (text || '')) return;
+      const previous = item.notes;
+      item.notes = text;
+      setSyncState('busy', 'بيحفظ...');
+      try {
+        await patchRow(id, { notes: text });
+        setSyncState('ok', 'متزامن ✓');
+        showToast('تم حفظ الملاحظة');
+      } catch (err) {
+        item.notes = previous;
+        setSyncState('err', 'مش متصل ⚠');
+        showToast('حفظ الملاحظة فشل — جرّب تاني', true);
       }
     }
 
     function saveNote(id) {
       const textarea = document.getElementById('note-' + id);
       if (!textarea) return;
-      const list = loadAppointments();
-      const item = list.find(i => i.id === id);
-      if (item) {
-        item.notes = textarea.value.trim();
-        saveAppointments(list);
-        showToast('تم حفظ الملاحظة');
-      }
+      if (noteTimers[id]) { clearTimeout(noteTimers[id]); delete noteTimers[id]; }
+      persistNote(id, textarea.value.trim());
+    }
+
+    function onNoteInput(id) {
+      const textarea = document.getElementById('note-' + id);
+      if (!textarea) return;
+      if (noteTimers[id]) clearTimeout(noteTimers[id]);
+      noteTimers[id] = setTimeout(function () {
+        delete noteTimers[id];
+        persistNote(id, textarea.value.trim());
+      }, 900);
     }
 
     function appendQuickNote(id, text) {
@@ -353,16 +570,29 @@
       saveNote(id);
     }
 
-    function deleteEntry(id) {
+    // ---------- delete ----------
+    async function deleteEntry(id) {
       if (!confirm('هل أنت متأكد من حذف هذا الموعد؟')) return;
-      const list = loadAppointments().filter(i => i.id !== id);
-      saveAppointments(list);
+      const previous = appointments.slice();
+      appointments = appointments.filter(i => i.id !== id);
       renderList();
-      showToast('تم حذف الموعد');
+      setSyncState('busy', 'بيحفظ...');
+      try {
+        await deleteRow(id);
+        await refresh(false);
+        setSyncState('ok', 'متزامن ✓');
+        showToast('تم حذف الموعد');
+      } catch (err) {
+        appointments = previous;
+        setSyncState('err', 'مش متصل ⚠');
+        renderList();
+        showToast('الحذف فشل — جرّب تاني', true);
+      }
     }
 
+    // ---------- render ----------
     function renderList() {
-      const list = loadAppointments();
+      const list = appointments;
       updateCounts(list);
 
       const query = document.getElementById('searchInput').value.trim().toLowerCase();
@@ -371,12 +601,8 @@
       const filtered = list.filter(item => {
         const matchesStatus = filter === 'all' || item.status === filter;
         const haystack = [
-          item.itemName,
-          item.customerName,
-          item.customerPhone,
-          item.customerAddress,
-          item.doctorName,
-          item.notes
+          item.itemName, item.customerName, item.customerPhone,
+          item.customerAddress, item.doctorName, item.notes
         ].join(' ').toLowerCase();
         const matchesQuery = !query || haystack.includes(query);
         return matchesStatus && matchesQuery;
@@ -454,7 +680,7 @@
 
             <!-- Notes Section -->
             <div class="border-t border-slate-100 pt-3 space-y-2">
-              <label class="text-xs font-bold text-slate-600 block">الملاحظات:</label>
+              <label class="text-xs font-bold text-slate-600 block">الملاحظات: <span class="font-normal text-slate-400">(بتتحفظ لوحدها)</span></label>
               <div class="flex flex-wrap gap-1.5">
                 <button type="button" onclick="appendQuickNote('${item.id}', 'اتطلب وجاي من شركة: ')"
                   class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer">
@@ -474,7 +700,7 @@
                 </button>
               </div>
               <div class="flex gap-2">
-                <textarea id="note-${item.id}" rows="2" placeholder="اكتب ملاحظة عن الصنف أو الشركة..."
+                <textarea id="note-${item.id}" rows="2" oninput="onNoteInput('${item.id}')" placeholder="اكتب ملاحظة عن الصنف أو الشركة..."
                   class="flex-1 text-sm px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500">${escapeHtml(item.notes)}</textarea>
                 <button type="button" onclick="saveNote('${item.id}')"
                   class="bg-pharma-600 hover:bg-pharma-700 text-white text-xs font-bold px-4 rounded-xl transition cursor-pointer">
@@ -487,8 +713,22 @@
       }).join('');
     }
 
-    // Init counts on load
-    updateCounts(loadAppointments());
+    // ---------- boot ----------
+    (async function init() {
+      setSyncState('busy', 'بيحمّل...');
+      const ok = await refresh(true);
+      if (ok) {
+        await migrateLegacy();
+        await refresh(false);
+      }
+      setInterval(function () {
+        if (document.hidden) return;
+        refresh(false);
+      }, REFRESH_MS);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) refresh(false);
+      });
+    })();
   </script>
 </body>
 </html>
