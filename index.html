@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مواعيد صيدلية فاطمة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            cairo: ['Cairo', 'sans-serif'],
+          },
+          colors: {
+            pharma: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+      background-color: #f3f7f5;
+    }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-pharma-700 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center text-2xl font-bold">
+          ✚
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold leading-tight">مواعيد صيدلية فاطمة</h1>
+          <p class="text-xs text-emerald-100">تسجيل ومتابعة طلبات ومواعيد الأدوية</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex bg-pharma-800/70 p-1 rounded-xl gap-1 w-full sm:w-auto">
+        <button id="tab-add" onclick="switchTab('add')"
+          class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-pharma-800 shadow-sm">
+          + تسجيل موعد جديد
+        </button>
+        <button id="tab-list" onclick="switchTab('list')"
+          class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-bold transition text-emerald-100 hover:bg-white/10">
+          قائمة المواعيد (<span id="nav-count">0</span>)
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl mx-auto w-full px-4 py-6 flex-1">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2">
+      <span>✅</span>
+      <span id="toast-msg">تم الحفظ بنجاح</span>
+    </div>
+
+    <!-- PAGE 1: Add New Appointment -->
+    <section id="page-add" class="max-w-2xl mx-auto">
+      <div class="bg-white rounded-2xl shadow-sm border border-emerald-100 p-6 sm:p-8">
+        <div class="mb-6">
+          <h2 class="text-xl font-extrabold text-pharma-800">تسجيل موعد صنف جديد</h2>
+          <p class="text-sm text-slate-500 mt-1">املأ البيانات التالية لحفظ الموعد في قائمة المتابعة.</p>
+        </div>
+
+        <form id="appointment-form" class="space-y-4">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1" for="itemName">
+              اسم الصنف المطلوب <span class="text-red-500">*</span>
+            </label>
+            <input type="text" id="itemName" required placeholder="مثال: أوجمنتين 1 جم أقراص"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 focus:border-pharma-500" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1" for="customerName">
+                اسم العميل <span class="text-red-500">*</span>
+              </label>
+              <input type="text" id="customerName" required placeholder="مثال: أ. محمد أحمد"
+                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 focus:border-pharma-500" />
+            </div>
+
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1" for="customerPhone">
+                رقم تليفون العميل <span class="text-red-500">*</span>
+              </label>
+              <input type="tel" id="customerPhone" required placeholder="01xxxxxxxxx"
+                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 focus:border-pharma-500 text-left" dir="ltr" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1" for="customerAddress">
+              عنوان العميل <span class="text-xs font-normal text-slate-400">(اختياري)</span>
+            </label>
+            <input type="text" id="customerAddress" placeholder="مثال: شارع ... عمارة ... شقة ..."
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 focus:border-pharma-500" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1" for="doctorName">
+              اسم الدكتور اللي عمل الموعد <span class="text-red-500">*</span>
+            </label>
+            <input type="text" id="doctorName" required placeholder="مثال: د. فاطمة / د. إسلام"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 focus:border-pharma-500" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1" for="initialNote">
+              ملاحظة مبدئية <span class="text-xs font-normal text-slate-400">(اختياري)</span>
+            </label>
+            <textarea id="initialNote" rows="2" placeholder="أي تفاصيل إضافية عن الكمية أو الشركة..."
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 focus:border-pharma-500"></textarea>
+          </div>
+
+          <div class="pt-2 flex flex-col sm:flex-row gap-3">
+            <button type="submit"
+              class="flex-1 bg-pharma-600 hover:bg-pharma-700 text-white font-bold py-3 px-6 rounded-xl shadow-sm transition cursor-pointer">
+              💾 حفظ الموعد
+            </button>
+            <button type="button" onclick="switchTab('list')"
+              class="sm:w-auto bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 px-5 rounded-xl transition cursor-pointer">
+              عرض المواعيد
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- PAGE 2: Appointments List -->
+    <section id="page-list" class="hidden space-y-5">
+
+      <!-- Quick Stats -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs font-semibold text-slate-500">إجمالي المواعيد</p>
+          <p id="stat-total" class="text-2xl font-extrabold text-slate-800 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-amber-200 shadow-sm">
+          <p class="text-xs font-semibold text-amber-700">جديد / لم يُطلب</p>
+          <p id="stat-pending" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-blue-200 shadow-sm">
+          <p class="text-xs font-semibold text-blue-700">تم الطلب</p>
+          <p id="stat-ordered" class="text-2xl font-extrabold text-blue-600 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-emerald-200 shadow-sm">
+          <p class="text-xs font-semibold text-emerald-700">وصل / تم التسليم</p>
+          <p id="stat-done" class="text-2xl font-extrabold text-emerald-600 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- Search & Filter -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3">
+        <input type="text" id="searchInput" oninput="renderList()"
+          placeholder="ابحث باسم الصنف، العميل، الرقم، أو الدكتور..."
+          class="flex-1 px-4 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 text-sm" />
+        <select id="statusFilter" onchange="renderList()"
+          class="sm:w-52 px-4 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500 text-sm bg-white">
+          <option value="all">كل الحالات</option>
+          <option value="جديد / لم يُطلب">جديد / لم يُطلب</option>
+          <option value="تم الطلب">تم الطلب</option>
+          <option value="ناقص">ناقص</option>
+          <option value="وصل الصنف">وصل الصنف</option>
+          <option value="تم التسليم">تم التسليم</option>
+        </select>
+      </div>
+
+      <!-- List Container -->
+      <div id="appointments-container" class="space-y-4"></div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+        <p class="text-4xl mb-3">📋</p>
+        <p class="font-bold text-slate-700 text-lg">لا توجد مواعيد مسجلة حالياً</p>
+        <p class="text-sm text-slate-500 mt-1">ابدأ بإضافة أول موعد من صفحة تسجيل موعد جديد.</p>
+        <button onclick="switchTab('add')"
+          class="mt-4 bg-pharma-600 hover:bg-pharma-700 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition cursor-pointer">
+          + تسجيل موعد جديد
+        </button>
+      </div>
+
+    </section>
+
+  </main>
+
+  <footer class="text-center text-xs text-slate-400 py-4">
+    مواعيد صيدلية فاطمة • يتم حفظ البيانات محلياً على هذا المتصفح
+  </footer>
+
+  <script>
+    const STORAGE_KEY = 'fatima_pharmacy_appointments_v1';
+
+    const STATUS_STYLES = {
+      'جديد / لم يُطلب': 'bg-amber-100 text-amber-800 border-amber-200',
+      'تم الطلب': 'bg-blue-100 text-blue-800 border-blue-200',
+      'ناقص': 'bg-red-100 text-red-800 border-red-200',
+      'وصل الصنف': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+      'تم التسليم': 'bg-slate-200 text-slate-700 border-slate-300',
+    };
+
+    const STATUS_OPTIONS = Object.keys(STATUS_STYLES);
+
+    function loadAppointments() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveAppointments(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      updateCounts(list);
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    function switchTab(tab) {
+      const pageAdd = document.getElementById('page-add');
+      const pageList = document.getElementById('page-list');
+      const tabAdd = document.getElementById('tab-add');
+      const tabList = document.getElementById('tab-list');
+
+      if (tab === 'add') {
+        pageAdd.classList.remove('hidden');
+        pageList.classList.add('hidden');
+        tabAdd.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-pharma-800 shadow-sm';
+        tabList.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-bold transition text-emerald-100 hover:bg-white/10';
+      } else {
+        pageAdd.classList.add('hidden');
+        pageList.classList.remove('hidden');
+        tabList.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-pharma-800 shadow-sm';
+        tabAdd.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-bold transition text-emerald-100 hover:bg-white/10';
+        renderList();
+      }
+    }
+
+    function formatDateTime(iso) {
+      const d = new Date(iso);
+      return d.toLocaleDateString('ar-EG', {
+        year: 'numeric', month: 'short', day: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    function formatWhatsAppPhone(phone) {
+      let cleaned = phone.replace(/\D/g, '');
+      if (cleaned.startsWith('0')) {
+        cleaned = '2' + cleaned;
+      }
+      return cleaned;
+    }
+
+    function updateCounts(list) {
+      document.getElementById('nav-count').textContent = list.length;
+      document.getElementById('stat-total').textContent = list.length;
+      document.getElementById('stat-pending').textContent = list.filter(i => i.status === 'جديد / لم يُطلب').length;
+      document.getElementById('stat-ordered').textContent = list.filter(i => i.status === 'تم الطلب').length;
+      document.getElementById('stat-done').textContent = list.filter(i => i.status === 'وصل الصنف' || i.status === 'تم التسليم').length;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text || '';
+      return div.innerHTML;
+    }
+
+    document.getElementById('appointment-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const itemName = document.getElementById('itemName').value.trim();
+      const customerName = document.getElementById('customerName').value.trim();
+      const customerPhone = document.getElementById('customerPhone').value.trim();
+      const customerAddress = document.getElementById('customerAddress').value.trim();
+      const doctorName = document.getElementById('doctorName').value.trim();
+      const initialNote = document.getElementById('initialNote').value.trim();
+
+      if (!itemName || !customerName || !customerPhone || !doctorName) return;
+
+      const list = loadAppointments();
+      const newEntry = {
+        id: Date.now().toString(),
+        itemName,
+        customerName,
+        customerPhone,
+        customerAddress,
+        doctorName,
+        status: 'جديد / لم يُطلب',
+        notes: initialNote,
+        createdAt: new Date().toISOString()
+      };
+
+      list.unshift(newEntry);
+      saveAppointments(list);
+      this.reset();
+      showToast('تم حفظ الموعد بنجاح!');
+    });
+
+    function updateStatus(id, newStatus) {
+      const list = loadAppointments();
+      const item = list.find(i => i.id === id);
+      if (item) {
+        item.status = newStatus;
+        saveAppointments(list);
+        renderList();
+        showToast('تم تحديث الحالة');
+      }
+    }
+
+    function saveNote(id) {
+      const textarea = document.getElementById('note-' + id);
+      if (!textarea) return;
+      const list = loadAppointments();
+      const item = list.find(i => i.id === id);
+      if (item) {
+        item.notes = textarea.value.trim();
+        saveAppointments(list);
+        showToast('تم حفظ الملاحظة');
+      }
+    }
+
+    function appendQuickNote(id, text) {
+      const textarea = document.getElementById('note-' + id);
+      if (!textarea) return;
+      const current = textarea.value.trim();
+      textarea.value = current ? current + ' | ' + text : text;
+      saveNote(id);
+    }
+
+    function deleteEntry(id) {
+      if (!confirm('هل أنت متأكد من حذف هذا الموعد؟')) return;
+      const list = loadAppointments().filter(i => i.id !== id);
+      saveAppointments(list);
+      renderList();
+      showToast('تم حذف الموعد');
+    }
+
+    function renderList() {
+      const list = loadAppointments();
+      updateCounts(list);
+
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const filter = document.getElementById('statusFilter').value;
+
+      const filtered = list.filter(item => {
+        const matchesStatus = filter === 'all' || item.status === filter;
+        const haystack = [
+          item.itemName,
+          item.customerName,
+          item.customerPhone,
+          item.customerAddress,
+          item.doctorName,
+          item.notes
+        ].join(' ').toLowerCase();
+        const matchesQuery = !query || haystack.includes(query);
+        return matchesStatus && matchesQuery;
+      });
+
+      const container = document.getElementById('appointments-container');
+      const emptyState = document.getElementById('empty-state');
+
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      container.innerHTML = filtered.map(item => {
+        const badgeClass = STATUS_STYLES[item.status] || 'bg-slate-100 text-slate-700 border-slate-200';
+        const waPhone = formatWhatsAppPhone(item.customerPhone);
+        const waMsg = encodeURIComponent(`أهلاً بحضرتك يا ${item.customerName}، بنتواصل مع حضرتك من صيدلية فاطمة بخصوص الصنف المطلوب: ${item.itemName}`);
+
+        const statusOptionsHtml = STATUS_OPTIONS.map(st =>
+          `<option value="${st}" ${item.status === st ? 'selected' : ''}>${st}</option>`
+        ).join('');
+
+        return `
+          <article class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="text-lg font-extrabold text-pharma-800">${escapeHtml(item.itemName)}</h3>
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-full border ${badgeClass}">${escapeHtml(item.status)}</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">تاريخ التسجيل: ${formatDateTime(item.createdAt)} • بواسطة: <strong class="text-slate-600">${escapeHtml(item.doctorName)}</strong></p>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <select onchange="updateStatus('${item.id}', this.value)"
+                  class="text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-pharma-500">
+                  ${statusOptionsHtml}
+                </select>
+                <button onclick="deleteEntry('${item.id}')" title="حذف الموعد"
+                  class="px-2.5 py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold transition cursor-pointer">
+                  🗑️
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 rounded-xl p-3 text-sm">
+              <div>
+                <span class="text-xs text-slate-400 block">العميل</span>
+                <span class="font-bold text-slate-800">${escapeHtml(item.customerName)}</span>
+              </div>
+              <div>
+                <span class="text-xs text-slate-400 block">رقم التليفون</span>
+                <span class="font-bold text-slate-800" dir="ltr">${escapeHtml(item.customerPhone)}</span>
+              </div>
+              <div>
+                <span class="text-xs text-slate-400 block">العنوان</span>
+                <span class="font-semibold text-slate-700">${item.customerAddress ? escapeHtml(item.customerAddress) : 'غير محدد'}</span>
+              </div>
+            </div>
+
+            <!-- Quick Contact Buttons -->
+            <div class="flex flex-wrap gap-2">
+              <a href="tel:${escapeHtml(item.customerPhone)}"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">
+                📞 اتصال
+              </a>
+              <a href="https://wa.me/${waPhone}?text=${waMsg}" target="_blank" rel="noopener"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                💬 واتساب
+              </a>
+            </div>
+
+            <!-- Notes Section -->
+            <div class="border-t border-slate-100 pt-3 space-y-2">
+              <label class="text-xs font-bold text-slate-600 block">الملاحظات:</label>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="appendQuickNote('${item.id}', 'اتطلب وجاي من شركة: ')"
+                  class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer">
+                  + اتطلب وجاي من شركة...
+                </button>
+                <button type="button" onclick="appendQuickNote('${item.id}', 'ما اتطلبش لسه')"
+                  class="text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer">
+                  + ما اتطلبش
+                </button>
+                <button type="button" onclick="appendQuickNote('${item.id}', 'الصنف ناقص')"
+                  class="text-xs bg-red-50 hover:bg-red-100 text-red-700 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer">
+                  + الصنف ناقص
+                </button>
+                <button type="button" onclick="appendQuickNote('${item.id}', 'تم التواصل مع العميل')"
+                  class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer">
+                  + تم التواصل مع العميل
+                </button>
+              </div>
+              <div class="flex gap-2">
+                <textarea id="note-${item.id}" rows="2" placeholder="اكتب ملاحظة عن الصنف أو الشركة..."
+                  class="flex-1 text-sm px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-pharma-500">${escapeHtml(item.notes)}</textarea>
+                <button type="button" onclick="saveNote('${item.id}')"
+                  class="bg-pharma-600 hover:bg-pharma-700 text-white text-xs font-bold px-4 rounded-xl transition cursor-pointer">
+                  حفظ
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // Init counts on load
+    updateCounts(loadAppointments());
+  </script>
+</body>
+</html>
