@@ -1,11 +1,12 @@
 /* Fatima pharmacy: app-shell cache only. Appointment data is never cached. */
-const CACHE = 'fatima-shell-v2';
+const CACHE = 'fatima-shell-v3';
 const SHELL = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
+  './icon-maskable-512.png',
   './apple-touch-icon.png',
   './pills.jpg',
   './favicon.ico'
