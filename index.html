@@ -276,6 +276,7 @@
         </div>
         <div class="flex gap-2 flex-wrap">
           <button onclick="exportCsv()" class="text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">⬇ تصدير CSV</button>
+          <button onclick="exportJson()" class="text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🗄 نسخة احتياطية JSON</button>
           <button onclick="window.print()" class="text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">🖨 طباعة القائمة</button>
           <span class="text-[11px] text-slate-400 self-center">اختصارات: / بحث · N موعد جديد · Esc إغلاق</span>
         </div>
@@ -369,6 +370,91 @@
     let lastSignature = '';
     const noteTimers = {};
 
+    // ---------- offline-first outbox ----------
+    const OUTBOX_KEY = 'fatima_outbox_v1';
+    let outbox = [];
+    let flushing = false;
+    let retryDelay = 1000;
+    let failCount = 0;
+
+    function loadOutbox() {
+      try { outbox = JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]') || []; }
+      catch (e) { outbox = []; }
+    }
+    function saveOutbox() {
+      try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox)); } catch (e) {}
+    }
+    function pendingCount() { return outbox.length; }
+
+    function updateQueueBadge() {
+      const n = pendingCount();
+      if (n > 0) setSyncState('busy', 'جاري المزامنة… (' + n + ')');
+    }
+
+    function enqueue(op) {
+      op.seq = Date.now() + Math.random();
+      op.ts = op.ts || Date.now();
+      op.tries = 0;
+      outbox.push(op);
+      saveOutbox();
+      updateQueueBadge();
+      flush();
+    }
+
+    async function flush() {
+      if (flushing || !session) return;
+      if (!navigator.onLine) { updateQueueBadge(); return; }
+      flushing = true;
+      while (outbox.length) {
+        const op = outbox[0];
+        try {
+          if (op.op === 'insert') {
+            await apiRequest(TABLE_URL, { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify(itemToRow(op.row)) });
+          } else if (op.op === 'update') {
+            await apiRequest(TABLE_URL + '?id=eq.' + encodeURIComponent(op.id), {
+              method: 'PATCH', headers: { 'Prefer': 'return=minimal' },
+              body: JSON.stringify(Object.assign({ updated_at: new Date().toISOString() }, op.patch)),
+            });
+          } else if (op.op === 'delete') {
+            await apiRequest(TABLE_URL + '?id=eq.' + encodeURIComponent(op.id), {
+              method: 'PATCH', headers: { 'Prefer': 'return=minimal' },
+              body: JSON.stringify({ is_deleted: true, updated_at: new Date().toISOString() }),
+            });
+          }
+          outbox.shift();
+          saveOutbox();
+          retryDelay = 1000;
+        } catch (err) {
+          op.tries = (op.tries || 0) + 1;
+          saveOutbox();
+          updateQueueBadge();
+          setSyncState('err', 'غير متصل — البيانات محفوظة على الجهاز (' + outbox.length + ')');
+          setTimeout(flush, retryDelay);
+          retryDelay = Math.min(retryDelay * 2, 30000);
+          flushing = false;
+          return;
+        }
+      }
+      flushing = false;
+      if (!outbox.length) setSyncState('ok', 'متزامن ✓');
+    }
+
+    // overlay pending local changes on top of what the server returned
+    function mergeOutbox(serverList) {
+      let list = serverList.slice();
+      outbox.forEach(function (op) {
+        if (op.op === 'insert') {
+          if (!list.some(function (x) { return x.id === op.row.id; })) list.unshift(rowToItem(itemToRow(op.row)));
+        } else if (op.op === 'update' && op.view) {
+          const it = list.find(function (x) { return x.id === op.id; });
+          if (it) Object.assign(it, op.view, { updatedAt: new Date().toISOString() });
+        } else if (op.op === 'delete') {
+          list = list.filter(function (x) { return x.id !== op.id; });
+        }
+      });
+      return list;
+    }
+
     // ---------- helpers ----------
     function cleanText(v) { return (v || '').replace(/\s+/g, ' ').trim(); }
 
@@ -440,7 +526,11 @@
       if (!bar) return;
       if (navigator.onLine) bar.classList.add('hidden'); else bar.classList.remove('hidden');
     }
-    window.addEventListener('online', function () { updateOnlineBar(); if (session) refresh(false); });
+    window.addEventListener('online', function () {
+      updateOnlineBar();
+      retryDelay = 1000;
+      if (session) { flush(); refresh(false); }
+    });
     window.addEventListener('offline', updateOnlineBar);
 
     // ---------- auth ----------
@@ -598,8 +688,8 @@
     }
 
     async function fetchAll() {
-      const rows = await apiRequest(TABLE_URL + '?select=*&order=created_at.desc', { method: 'GET' });
-      return (rows || []).map(rowToItem);
+      const rows = await apiRequest(TABLE_URL + '?select=*&is_deleted=eq.false&order=created_at.desc', { method: 'GET' });
+      return mergeOutbox((rows || []).map(rowToItem));
     }
     async function insertRow(item) {
       return await apiRequest(TABLE_URL, {
@@ -646,8 +736,9 @@
         setSyncState('ok', 'متزامن ✓');
         return true;
       } catch (err) {
-        setSyncState('err', 'مش متصل ⚠');
-        if (showError) showToast('مش قادر أوصل للسيرفر — جرّب ريفريش', true);
+        failCount++;
+        setSyncState('err', outbox.length ? 'غير متصل — البيانات محفوظة على الجهاز (' + outbox.length + ')' : 'غير متصل ⚠');
+        if (showError) showToast('مش قادر أوصل للسيرفر — البيانات المحفوظة على الجهاز هتترفع لوحدها', true);
         return false;
       }
     }
@@ -743,20 +834,15 @@
       };
       const btn = this.querySelector('button[type="submit"]');
       if (btn) btn.disabled = true;
-      setSyncState('busy', 'بيحفظ...');
-      try {
-        await insertRow(entry);
-        this.reset();
-        await refresh(false);
-        setSyncState('ok', 'متزامن ✓');
-        showToast('تم حفظ الموعد على السحابة!');
-      } catch (err) {
-        setSyncState('err', 'مش متصل ⚠');
-        showToast('الحفظ فشل — راجع النت وحاول تاني', true);
-      } finally {
-        submitting = false;
-        if (btn) btn.disabled = false;
-      }
+      // local-first: show it immediately, push it in the background
+      appointments.unshift(Object.assign({}, entry, { updatedAt: entry.createdAt }));
+      lastSignature = '';
+      renderList();
+      this.reset();
+      showToast('تم حفظ الموعد على الجهاز — بيترفع للسحابة');
+      enqueue({ op: 'insert', id: entry.id, row: entry });
+      submitting = false;
+      if (btn) btn.disabled = false;
     });
 
     // ---------- update status ----------
@@ -767,36 +853,17 @@
       item.status = newStatus;
       item.updatedAt = new Date().toISOString();
       renderList();
-      setSyncState('busy', 'بيحفظ...');
-      try {
-        await patchRow(id, { status: newStatus });
-        await refresh(false);
-        setSyncState('ok', 'متزامن ✓');
-        showToast('تم تحديث الحالة');
-      } catch (err) {
-        item.status = previous;
-        setSyncState('err', 'مش متصل ⚠');
-        renderList();
-        showToast('تحديث الحالة فشل — جرّب تاني', true);
-      }
+      showToast('تم تحديث الحالة');
+      enqueue({ op: 'update', id: id, patch: { status: newStatus }, view: { status: newStatus } });
     }
 
     // ---------- notes ----------
     async function persistNote(id, text) {
       const item = appointments.find(i => i.id === id);
       if (!item || (item.notes || '') === (text || '')) return;
-      const previous = item.notes;
       item.notes = text;
-      setSyncState('busy', 'بيحفظ...');
-      try {
-        await patchRow(id, { notes: text });
-        setSyncState('ok', 'متزامن ✓');
-        showToast('تم حفظ الملاحظة');
-      } catch (err) {
-        item.notes = previous;
-        setSyncState('err', 'مش متصل ⚠');
-        showToast('حفظ الملاحظة فشل — جرّب تاني', true);
-      }
+      showToast('تم حفظ الملاحظة');
+      enqueue({ op: 'update', id: id, patch: { notes: text }, view: { notes: text } });
     }
     function saveNote(id) {
       const t = document.getElementById('note-' + id);
@@ -846,41 +913,29 @@
       if (!itemName || !customerName || !doctorName) { err.textContent = 'كل الحقول المطلوبة لازم تتكتب'; err.classList.remove('hidden'); return; }
       if (!isValidEgyptPhone(phoneRaw)) { err.textContent = 'رقم التليفون مش صح (11 رقم يبدأ بـ 010/011/012/015)'; err.classList.remove('hidden'); return; }
       err.classList.add('hidden');
-      setSyncState('busy', 'بيحفظ...');
-      try {
-        await patchRow(id, {
-          item_name: itemName, customer_name: customerName, customer_phone: normalizePhone(phoneRaw),
-          customer_address: customerAddress, doctor_name: doctorName,
-        });
-        closeEdit();
-        await refresh(false);
-        setSyncState('ok', 'متزامن ✓');
-        showToast('تم حفظ التعديل');
-      } catch (ex) {
-        err.textContent = 'الحفظ فشل — جرّب تاني';
-        err.classList.remove('hidden');
-        setSyncState('err', 'مش متصل ⚠');
-      }
+      const patch = {
+        item_name: itemName, customer_name: customerName, customer_phone: normalizePhone(phoneRaw),
+        customer_address: customerAddress, doctor_name: doctorName,
+      };
+      const view = {
+        itemName: itemName, customerName: customerName, customerPhone: normalizePhone(phoneRaw),
+        customerAddress: customerAddress, doctorName: doctorName,
+      };
+      const item = appointments.find(function (i) { return i.id === id; });
+      if (item) Object.assign(item, view, { updatedAt: new Date().toISOString() });
+      closeEdit();
+      renderList();
+      showToast('تم حفظ التعديل');
+      enqueue({ op: 'update', id: id, patch: patch, view: view });
     });
 
     // ---------- delete ----------
     async function deleteEntry(id) {
       if (!confirm('هل أنت متأكد من حذف هذا الموعد؟')) return;
-      const previous = appointments.slice();
       appointments = appointments.filter(i => i.id !== id);
       renderList();
-      setSyncState('busy', 'بيحفظ...');
-      try {
-        await deleteRow(id);
-        await refresh(false);
-        setSyncState('ok', 'متزامن ✓');
-        showToast('تم حذف الموعد');
-      } catch (err) {
-        appointments = previous;
-        setSyncState('err', 'مش متصل ⚠');
-        renderList();
-        showToast('الحذف فشل — جرّب تاني', true);
-      }
+      showToast('تم حذف الموعد');
+      enqueue({ op: 'delete', id: id });
     }
 
     // ---------- export ----------
@@ -920,6 +975,17 @@
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 3000);
       showToast('تم تصدير ' + rows.length + ' موعد');
+    }
+
+    function exportJson() {
+      const data = { exported_at: new Date().toISOString(), count: appointments.length, appointments: appointments };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'نسخة-مواعيد-صيدلية-فاطمة-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      showToast('تم تنزيل نسخة احتياطية');
     }
 
     // ---------- render ----------
@@ -1025,9 +1091,12 @@
       setSyncState('busy', 'بيحمّل...');
       const ok = await refresh(true);
       if (ok) { await migrateLegacy(); await refresh(false); }
+      if (pendingCount()) { updateQueueBadge(); flush(); }
       setInterval(function () { if (document.hidden || !session) return; refresh(false); }, REFRESH_MS);
       document.addEventListener('visibilitychange', function () { if (!document.hidden && session) refresh(false); });
     }
+
+    loadOutbox();
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
